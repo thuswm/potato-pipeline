@@ -248,9 +248,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"cannot read the job file: {exc}", file=sys.stderr)
         return EXIT_INPUT
     if job.test_crash:
-        import ctypes
+        import faulthandler
 
-        ctypes.string_at(0)  # access violation, as VTK without OpenGL
+        faulthandler._sigsegv()  # type: ignore[attr-defined]  # a real crash, as VTK without OpenGL
     try:
         import pyvista  # noqa: F401
     except ImportError:

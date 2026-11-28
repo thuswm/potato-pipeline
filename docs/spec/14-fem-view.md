@@ -266,7 +266,8 @@ other figure. No matplotlib figure is created.
   tests check that the PNG exists, has the requested size, is not one colour, and that
   options change it (deformed ≠ undeformed, constraints on ≠ off).
 - A crash is tested with a job option that only tests use (`"_test_crash": true`, the
-  child reads memory address 0, a real access violation like VTK's), so the error text is
+  child calls `faulthandler._sigsegv()`, a real access violation like VTK's; `ctypes` reads
+  of address 0 are caught by Python on Windows), so the error text is
   checked on both platforms. (Not `os.abort()`: on Windows it exits with code 3, which is
   why the missing-`[fem]` code is 4, not 3 as first proposed.)
 - The boundary check of spec 00 §6.1 rule 7 covers `apb.femview`.

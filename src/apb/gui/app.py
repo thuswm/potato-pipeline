@@ -633,7 +633,12 @@ class EditorPage:
 
         async def run() -> None:
             self._live_timer: ui.timer | None = None
-            if self.selected == block_id and self._live_ready(block_id, allow_source):
+            if self.selected != block_id:
+                return
+            if self.runner.running:  # e.g. the preview of the previous change: try again
+                self._schedule_live_preview(block_id, allow_source)
+                return
+            if self._live_ready(block_id, allow_source):
                 await self.run_pipeline(block_id, quiet=True)
 
         with self.timers:  # not the panel: it may be rebuilt before the timer fires

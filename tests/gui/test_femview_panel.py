@@ -42,7 +42,8 @@ def test_femview_panel_choices_views_and_live_preview(page, workdir: Path):  # n
     page.wait_for_timeout(400)
     assert "standard: +X" in page.locator(".apb-femview-view-state").inner_text()
     expect(page.locator(".q-tab-panels img").first).to_be_visible(timeout=30000)
-    expect(node(page, "FE view")).to_have_class(re.compile("apb-state-done"))
+    # The last change is drawn too, also when it came while the previous one was drawing.
+    expect(node(page, "FE view")).to_have_class(re.compile("apb-state-done"), timeout=30000)
 
     save_file(page)
     saved = json.loads((workdir / "fastener_loads.apb.json").read_text(encoding="utf-8"))
