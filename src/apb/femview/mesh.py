@@ -164,3 +164,27 @@ class NodalField:
         if len(self.translations) == 0:
             return 0.0
         return float(np.linalg.norm(self.translations, axis=1).max())
+
+
+#: Automatic deformation scale: the largest deformation is drawn as this part of the model
+#: size (spec 14 FV-04).
+AUTO_SCALE_FRACTION = 0.10
+
+
+def auto_scale(mesh: Mesh, field: NodalField, fraction: float = AUTO_SCALE_FRACTION) -> float:
+    """The scale factor that draws the largest deformation as ``fraction`` of the model size.
+
+    Args:
+        mesh: The model.
+        field: The deformation.
+        fraction: Part of the model size (box diagonal).
+
+    Returns:
+        The factor, rounded to 2 significant digits so titles stay readable; 1.0 if nothing
+        moves.
+    """
+    largest = field.max_magnitude()
+    if largest <= 0 or mesh.size <= 0:
+        return 1.0
+    raw = fraction * mesh.size / largest
+    return float(f"{raw:.2g}")

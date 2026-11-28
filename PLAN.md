@@ -36,7 +36,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       spec 14 §3.2. Tests on the three example files.
 - [x] 4. **Camera** (`camera.py`): the camera values, standard views (iso, ±X, ±Y, ±Z),
       *Fit*, orthographic and perspective. Pure numpy, unit tests.
-- [ ] 5. **Rendering** (`render.py`): faces with edges, CBUSH lines, RBE2 spiders, CONM2
+- [x] 5. **Rendering** (`render.py`): faces with edges, CBUSH lines, RBE2 spiders, CONM2
       points; colour by type, property or one colour, with a legend; constraint symbols
       with their DOFs; deformed shape / mode shape with automatic or fixed scale and the
       undeformed outline; hidden properties or element types; title, triad and scale text;

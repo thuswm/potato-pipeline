@@ -19,20 +19,8 @@ import matplotlib as mpl
 from cycler import cycler
 from matplotlib.figure import Figure
 
+from apb.figures.colors import COLORS as COLORS  # re-exported (house_style users)
 from apb.figures.size import CM_PER_INCH, DEFAULT_DPI, DEFAULT_HEIGHT_CM, DEFAULT_WIDTH_CM
-
-#: Okabe-Ito colours: distinguishable for colour-blind readers and in grey print.
-#: Yellow is last, it is weak on white paper.
-COLORS: tuple[str, ...] = (
-    "#0072B2",  # blue
-    "#E69F00",  # orange
-    "#009E73",  # bluish green
-    "#D55E00",  # vermillion
-    "#56B4E9",  # sky blue
-    "#CC79A7",  # reddish purple
-    "#000000",  # black
-    "#F0E442",  # yellow
-)
 
 #: matplotlib settings of the house style.
 HOUSE_RC: dict[str, Any] = {
