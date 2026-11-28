@@ -29,7 +29,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
 
 ## B. Package `apb.femview` (separable, spec 00 §6.1)
 
-- [ ] 3. **Mesh reader** (`mesh.py`, `nastran_h5.py`): grids, CQUAD4, CBUSH, RBE2, CONM2,
+- [x] 3. **Mesh reader** (`mesh.py`, `nastran_h5.py`): grids, CQUAD4, CBUSH, RBE2, CONM2,
       property IDs; constraints from SPC/SPC1 and the GRID `PS` field; displacements per
       subcase and eigenvectors per mode with their frequency. Other element types are
       listed and skipped; a grid outside the basic system stops with the message from
