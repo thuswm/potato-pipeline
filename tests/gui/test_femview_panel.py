@@ -50,3 +50,48 @@ def test_femview_panel_choices_views_and_live_preview(page, workdir: Path):  # n
     assert view["params"]["show"] == "mode"
     assert view["params"]["mode"] == "max T1"
     assert view["params"]["camera"] == "+x"
+
+
+@pytest.mark.fem
+def test_set_view_dialog_stores_the_browser_camera(page, workdir: Path):  # noqa: F811
+    """Spec 14 §3.5: 3D view, standard views, Use this view stores the camera and draws."""
+    page.locator(".q-drawer .q-item", has_text="FE view").first.click()
+    page.wait_for_selector(".drawflow-node:has(.apb-label:text-is('FE view'))")
+    select(page, "FE view")
+    box = page.get_by_label("File", exact=True)
+    box.fill("fem/modal.h5")
+    box.blur()
+    page.wait_for_timeout(400)
+    page.get_by_role("button", name="Set view…").click()
+    dialog = page.locator(".apb-femview-editor")
+    expect(dialog).to_be_visible(timeout=15000)
+    expect(dialog.locator(".apb-femview-scene canvas")).to_be_visible()
+    image = dialog.locator(".apb-femview-image img")
+    expect(image).to_have_attribute("src", re.compile("^data:image/png"), timeout=30000)
+    first = image.get_attribute("src")
+
+    dialog.locator(".apb-femview-editor-view", has_text="+Z").click()
+    page.wait_for_timeout(400)
+    # Turn the model a little with the mouse, then store the view.
+    scene = dialog.locator(".apb-femview-scene canvas").bounding_box()
+    page.mouse.move(scene["x"] + scene["width"] / 2, scene["y"] + scene["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(
+        scene["x"] + scene["width"] / 2 + 60, scene["y"] + scene["height"] / 2 + 40, steps=6
+    )
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    dialog.locator(".apb-femview-use-view").click()
+    expect(dialog.get_by_text("View stored")).to_be_visible(timeout=30000)
+    assert image.get_attribute("src") != first
+    dialog.get_by_role("button", name="Close", exact=True).last.click()
+    page.wait_for_timeout(500)
+    assert "set with Set view" in page.locator(".apb-femview-view-state").inner_text()
+
+    save_file(page)
+    saved = json.loads((workdir / "fastener_loads.apb.json").read_text(encoding="utf-8"))
+    camera = next(b for b in saved["blocks"] if b["type_id"] == "fem.view")["params"]["camera"]
+    assert set(camera) >= {"position", "focal_point", "view_up", "parallel_scale"}
+    # from above, then turned: the camera is above the model but no longer straight above
+    assert camera["position"][2] > camera["focal_point"][2]
+    assert abs(camera["view_up"][2]) > 0.01

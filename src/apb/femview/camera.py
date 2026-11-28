@@ -199,3 +199,77 @@ def _orthogonal_up(up: NDArray[np.float64], forward: NDArray[np.float64]) -> NDA
 def _vec(v: ArrayLike) -> Vector:
     a = np.asarray(v, dtype=np.float64)
     return (float(a[0]), float(a[1]), float(a[2]))
+
+
+# --- the browser's 3D view (NiceGUI ui.scene, three.js) -----------------------------------
+
+
+class BrowserView(BaseModel):
+    """The camera of the 3D view in the browser, as three.js keeps it.
+
+    Attributes:
+        position: Camera position.
+        target: The point the orbit controls turn around (the focal point).
+        up: Camera up direction.
+        zoom: three.js zoom; for the orthographic camera the visible height is
+            ``base_height / zoom``.
+    """
+
+    position: Vector
+    target: Vector
+    up: Vector
+    zoom: float = Field(default=1.0, gt=0)
+
+
+def to_browser(camera: Camera, base_height: float) -> BrowserView:
+    """The browser camera showing the same view as ``camera``.
+
+    Args:
+        camera: The camera.
+        base_height: Visible height of the browser's orthographic camera at zoom 1 (its
+            ``size``).
+
+    Returns:
+        The browser camera (zoom only matters for the orthographic projection).
+    """
+    return BrowserView(
+        position=camera.position,
+        target=camera.focal_point,
+        up=camera.view_up,
+        zoom=base_height / (2 * camera.parallel_scale),
+    )
+
+
+def from_browser(
+    view: BrowserView, base_height: float, projection: Projection, view_angle: float = 30.0
+) -> Camera:
+    """The camera for the image from what the browser shows (*Use this view*, FV-05).
+
+    For the perspective projection the zoom is not used: three.js orbit controls move the
+    camera instead. ``parallel_scale`` is then set to the height seen at the focal point,
+    so switching to orthographic later shows about the same part of the model.
+
+    Args:
+        view: The browser camera.
+        base_height: Visible height of the orthographic camera at zoom 1.
+        projection: The projection of the browser view.
+        view_angle: Vertical opening angle of the perspective camera in degrees.
+
+    Returns:
+        The camera (up made at right angles to the view direction).
+    """
+    position = np.asarray(view.position, dtype=np.float64)
+    target = np.asarray(view.target, dtype=np.float64)
+    forward = _unit(target - position)
+    up = _orthogonal_up(np.asarray(view.up, dtype=np.float64), forward)
+    if projection == "orthographic":
+        scale = base_height / (2 * view.zoom)
+    else:
+        scale = float(np.linalg.norm(target - position)) * np.tan(np.radians(view_angle) / 2)
+    return Camera(
+        position=_vec(position),
+        focal_point=_vec(target),
+        view_up=_vec(up),
+        parallel_scale=max(scale, 1e-9),
+        view_angle=view_angle,
+    )

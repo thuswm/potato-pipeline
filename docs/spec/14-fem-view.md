@@ -301,8 +301,12 @@ Answered 2026-11-28 (round 8 step 1):
 7. **Time limit:** fixed 120 s per image; a block parameter only if large models need it.
 8. **No automatic switch** to `vtk-osmesa` after a crash; the README command is enough.
 
-Notes for round 8 from the prototype: glTF uses "Y up", Nastran "Z up" (rotate the
-glTF object by -90° about X in `ui.scene`); export the property colours per element (not
+Notes for round 8 from the prototype: glTF uses "Y up", Nastran "Z up" (the prototype's
+PyVista export turned the model; **round 8:** the tool writes the glTF itself in model
+coordinates and NiceGUI's `ui.scene` is Z up, so nothing is turned); export the property colours per element (not
 interpolated per vertex); `scene.get_camera()` returns position, up and the orthographic
 bounds but no target point, so the focal point is computed from the view direction and the
-model centre.
+model centre. **Round 8:** `get_camera()` also lacks the zoom of the orthographic camera;
+the dialog reads position, up, zoom and the orbit target (= focal point) from the browser
+directly (`getElement(id).camera`, `.controls.target`). The 3D view has the image's aspect
+ratio, so `parallel_scale = size / (2 · zoom)` gives the same picture.

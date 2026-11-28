@@ -57,7 +57,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       from the file (mode with its frequency); colour, hide, edges, constraints,
       projection; standard view buttons; live preview of the image after a change (as the
       Graph block). Browser tests.
-- [ ] 9. **View dialog** (*Set view…*): glTF export (`scene_export.py`; Z up turned to the
+- [x] 9. **View dialog** (*Set view…*): glTF export (`scene_export.py`; Z up turned to the
       browser's Y up, colours per element), 3D view in `ui.scene` with rotate / pan / zoom
       as on the canvas, standard views, *Fit*, projection switch, deformed shape shown;
       *Use this view* stores the camera and shows the rendered image next to the 3D view.

@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from apb.femview.camera import Camera
 from apb.femview.groups import ImageOptions
+from apb.femview.mesh import ResultCase
 
 EXIT_OK = 0
 EXIT_INPUT = 2
@@ -132,6 +133,53 @@ def fill_title(
         ) from exc
 
 
+def select_case(
+    h5: str | Path,
+    show: Show,
+    subcase: int | None = None,
+    mode: int | None = None,
+    mode_by: str | None = None,
+) -> ResultCase:
+    """The result case to draw for a deformed shape or a mode shape.
+
+    Shared by the child process and the 3D view dialog, so both show the same case.
+
+    Args:
+        h5: The results file.
+        show: ``deformed`` or ``mode``.
+        subcase: Wanted subcase (``deformed``); ``None`` for the first.
+        mode: Wanted mode (``mode``); ``None`` for the first.
+        mode_by: Instead of ``mode``: largest effective mass in this direction.
+
+    Returns:
+        The case.
+
+    Raises:
+        InputError: If the file does not have it.
+        apb.femview.mesh.MeshError: If ``mode_by`` cannot be resolved.
+    """
+    from apb.femview.nastran_h5 import cached_results, largest_mass_mode
+
+    is_mode = show == "mode"
+    kind = "eigenvector" if is_mode else "displacement"
+    cases = [c for c in cached_results(h5) if c.kind == kind]
+    if not cases:
+        what = "mode shapes" if is_mode else "static displacements"
+        raise InputError(f"{Path(h5).name} has no {what}")
+    wanted = mode if is_mode else subcase
+    if is_mode and mode_by is not None:
+        wanted = largest_mass_mode(h5, mode_by)
+    if wanted is None:
+        return cases[0]
+    hits = [c for c in cases if (c.mode if is_mode else c.subcase) == wanted]
+    if not hits:
+        have = ", ".join(str(c.mode if is_mode else c.subcase) for c in cases)
+        raise InputError(
+            f"{'mode' if is_mode else 'subcase'} {wanted} is not in the file (it has {have})"
+        )
+    return hits[0]
+
+
 def run(job: Job) -> JobResult:
     """Draw the image of a job (in this process; PyVista must be importable).
 
@@ -146,7 +194,7 @@ def run(job: Job) -> JobResult:
         apb.femview.mesh.MeshError: If the model cannot be shown.
     """
     from apb.femview.mesh import NodalField, auto_scale
-    from apb.femview.nastran_h5 import largest_mass_mode, list_results, read_field, read_mesh
+    from apb.femview.nastran_h5 import read_field, read_mesh
     from apb.femview.render import render_png
 
     mesh = read_mesh(job.h5)
@@ -154,23 +202,7 @@ def run(job: Job) -> JobResult:
     scale = 0.0
     mode = frequency = subcase = None
     if job.show != "model":
-        kind = "eigenvector" if job.show == "mode" else "displacement"
-        cases = [c for c in list_results(job.h5) if c.kind == kind]
-        if not cases:
-            what = "mode shapes" if job.show == "mode" else "static displacements"
-            raise InputError(f"{Path(job.h5).name} has no {what}")
-        wanted = job.mode if job.show == "mode" else job.subcase
-        if job.show == "mode" and job.mode_by is not None:
-            wanted = largest_mass_mode(job.h5, job.mode_by)
-        if wanted is None:
-            case = cases[0]
-        else:
-            hits = [c for c in cases if (c.mode if job.show == "mode" else c.subcase) == wanted]
-            if not hits:
-                have = ", ".join(str(c.mode if job.show == "mode" else c.subcase) for c in cases)
-                what = "mode" if job.show == "mode" else "subcase"
-                raise InputError(f"{what} {wanted} is not in the file (it has {have})")
-            case = hits[0]
+        case = select_case(job.h5, job.show, job.subcase, job.mode, job.mode_by)
         deformation = read_field(job.h5, mesh, case)
         scale = job.scale if job.scale is not None else auto_scale(mesh, deformation)
         mode, frequency, subcase = case.mode, case.frequency, case.subcase

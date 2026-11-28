@@ -39,6 +39,7 @@ from apb.gui.analysis_panel import AnalysisPanel
 from apb.gui.canvas import NodeCanvas, Payload, add_canvas_css
 from apb.gui.constants_panel import ConstantsPanel
 from apb.gui.editor import ConnectionKey, EditError, EditorState
+from apb.gui.femview_editor import FemViewEditor
 from apb.gui.femview_panel import FemViewPanel
 from apb.gui.filedialog import FileDialog, confirm
 from apb.gui.forms import ParamForm, short_path
@@ -423,6 +424,12 @@ class EditorPage:
                     connected=lambda: self._connected_file(block.id),
                     resolve_path=self._full_path,
                     rebuild=self._show_panel,
+                    set_view=lambda: FemViewEditor(
+                        block.params,
+                        on_change=lambda name, value: self._set_live_param(block.id, name, value),
+                        result_file=self._result_file(block.id),
+                        on_close=self._show_panel,
+                    ).open(),
                 ).build()
             elif cls is Constants:  # constants table (spec 03 §3.5.3)
                 ConstantsPanel(
