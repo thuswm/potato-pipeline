@@ -53,7 +53,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       *largest effective mass in T1 … R3* (FV-10); title with `{mode}`, `{frequency}`,
       `{subcase}`, `{scale}`; width in cm for the report; mesh cached per file and
       modification time. Tests for each `show` value and the report figure.
-- [ ] 8. **Panel:** only the fields of the chosen `show`; subcase and mode drop-downs filled
+- [x] 8. **Panel:** only the fields of the chosen `show`; subcase and mode drop-downs filled
       from the file (mode with its frequency); colour, hide, edges, constraints,
       projection; standard view buttons; live preview of the image after a change (as the
       Graph block). Browser tests.

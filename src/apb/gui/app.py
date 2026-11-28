@@ -19,6 +19,7 @@ import pandas as pd
 from nicegui import app, core, run, ui
 
 from apb import __version__
+from apb.blocks.fem.view import FemView
 from apb.blocks.figures.graph import Graph
 from apb.blocks.nastran import h5reader
 from apb.blocks.nastran.analysis import NastranRun
@@ -38,6 +39,7 @@ from apb.gui.analysis_panel import AnalysisPanel
 from apb.gui.canvas import NodeCanvas, Payload, add_canvas_css
 from apb.gui.constants_panel import ConstantsPanel
 from apb.gui.editor import ConnectionKey, EditError, EditorState
+from apb.gui.femview_panel import FemViewPanel
 from apb.gui.filedialog import FileDialog, confirm
 from apb.gui.forms import ParamForm, short_path
 from apb.gui.graph_panel import GraphPanel
@@ -196,6 +198,8 @@ class EditorPage:
         self.state.on_change(self._on_state_change)
         ui.timer(0.1, self.runner.drain)
         ui.timer(0.5, self._refresh_states)
+        #: Holds one-off timers, so a panel rebuilt right after a change keeps them.
+        self.timers = ui.element("div").classes("hidden")
         if initial is not None:
             self._restore_outputs()
         self._update_title()
@@ -410,6 +414,16 @@ class EditorPage:
                     ],
                     rebuild=self._show_panel,
                 ).build()
+            elif cls is FemView:  # show buttons, choices from the file, views (spec 14 §3.5)
+                FemViewPanel(
+                    block.params,
+                    on_change=lambda name, value: self._set_live_param(block.id, name, value),
+                    pick_file=self._pick_file,
+                    result_file=lambda: self._result_file(block.id),
+                    connected=lambda: self._connected_file(block.id),
+                    resolve_path=self._full_path,
+                    rebuild=self._show_panel,
+                ).build()
             elif cls is Constants:  # constants table (spec 03 §3.5.3)
                 ConstantsPanel(
                     block.params,
@@ -582,7 +596,24 @@ class EditorPage:
         self._set_param(block_id, name, value)
         self._schedule_live_preview(block_id)
 
-    def _schedule_live_preview(self, block_id: str) -> None:
+    def _set_live_param(self, block_id: str, name: str, value: Any) -> None:
+        """Store an FE view parameter and refresh its image (spec 14 §3.5).
+
+        Unlike the Graph block, an FE view that reads its file itself has nothing upstream;
+        running it alone is cheap, so the live preview runs then too.
+        """
+        self._set_param(block_id, name, value)
+        self._schedule_live_preview(block_id, allow_source=True)
+
+    def _result_file(self, block_id: str) -> Path | None:
+        """The result file a block reads: delivered by a connected block, else typed."""
+        link = self._connected_file(block_id)
+        if link is not None:
+            return Path(link[1]) if link[1] else None
+        raw = str(self.state.pipeline.block(block_id).params.get("file") or "")
+        return self._full_path(raw) if raw else None
+
+    def _schedule_live_preview(self, block_id: str, allow_source: bool = False) -> None:
         """Re-run one block shortly after the last change, if only it would run.
 
         The run starts 0.5 s after the last change (typing does not start a run per key)
@@ -595,13 +626,20 @@ class EditorPage:
 
         async def run() -> None:
             self._live_timer: ui.timer | None = None
-            if self.selected == block_id and self._live_ready(block_id):
+            if self.selected == block_id and self._live_ready(block_id, allow_source):
                 await self.run_pipeline(block_id, quiet=True)
 
-        self._live_timer = ui.timer(LIVE_PREVIEW_DELAY_S, run, once=True)
+        with self.timers:  # not the panel: it may be rebuilt before the timer fires
+            self._live_timer = ui.timer(LIVE_PREVIEW_DELAY_S, run, once=True)
 
-    def _live_ready(self, block_id: str) -> bool:
-        """Return whether running ``block_id`` would run only that block."""
+    def _live_ready(self, block_id: str, allow_source: bool = False) -> bool:
+        """Return whether running ``block_id`` would run only that block.
+
+        Args:
+            block_id: The block.
+            allow_source: Also when the block has nothing upstream (else such a block,
+                e.g. an analysis, never starts by itself).
+        """
         if self.runner.running:
             return False
         try:
@@ -610,7 +648,9 @@ class EditorPage:
         except Exception:  # an invalid pipeline: no live preview
             return False
         needed = graph.upstream(block_id) - {block_id}
-        return bool(needed) and all(states.get(b) is BlockState.DONE for b in needed)
+        if not needed:
+            return allow_source
+        return all(states.get(b) is BlockState.DONE for b in needed)
 
     def _set_param(self, block_id: str, name: str, value: Any) -> None:
         block = self.state.pipeline.block(block_id)
