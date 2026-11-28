@@ -203,7 +203,7 @@ with `sys.executable`, in the block's work folder, with a time limit (default 12
 
 | File | Content |
 |------|---------|
-| `job.json` (in) | `h5` path, `show`, subcase/mode, scale, colour/hide/edges/constraints options, projection, camera, title (already filled in), image size, output path |
+| `job.json` (in) | `h5` path, `show`, subcase/mode, scale, colour/hide/edges/constraints options, projection, camera, title with its placeholders (filled in by the child, which alone knows the automatic scale), image size, output paths |
 | `view.png` (out) | the image |
 | `result.json` (out) | used scale factor, frequency, camera after *Fit*, skipped element types, warnings |
 
@@ -216,8 +216,8 @@ child is short-lived). The job contains only plain values (spec 00 §6.1 rule 3)
 |--------------|-------|
 | exit 0, `view.png` exists | figure output; `result.json` warnings go to the block log |
 | exit 2 (input error, e.g. grid in another coordinate system, mode not in the file) | block error with the child's message (last line of stderr) |
-| exit 3 (PyVista / VTK not installed) | block error: "The FE view needs the optional part `[fem]`. Install it with: `python -m pip install "analysis-pipeline-builder[fem]"`" |
-| crash (negative code on Linux, e.g. -11; 139 from a shell; `0xC0000005` on Windows) | block error: "The FE view could not be drawn: no usable OpenGL on this computer (exit …). See README: *FE view without a graphics card*." |
+| exit 4 (PyVista / VTK not installed) | block error: "The FE view needs the optional part `[fem]`. Install it with: `python -m pip install "analysis-pipeline-builder[fem]"`" |
+| crash: any other code (negative on Linux, e.g. -11; 139 from a shell; `0xC0000005` or 3 after `abort()` on Windows); exit 1 with a Python traceback is reported as "The FE view failed: …" instead | block error: "The FE view could not be drawn: no usable OpenGL on this computer (exit …). See README: *FE view without a graphics card*." |
 | time limit | block error, the process is ended (as Nastran, spec 09 §3.4) |
 
 stderr of the child is copied into the block log in every case.
@@ -233,7 +233,7 @@ other figure. No matplotlib figure is created.
 
 - The tool starts and works as before; the *FE view* block is always in the block library.
 - Before starting the child, the block checks `importlib.util.find_spec("pyvista")` and,
-  if missing, stops with the exit-3 message above (no child started).
+  if missing, stops with the exit-4 message above (no child started).
 - The panel shows the same text as a hint at the top, and *Set view…* still opens: the 3D
   view works (no VTK needed), only the rendered image on the right shows the hint.
 
@@ -246,12 +246,14 @@ other figure. No matplotlib figure is created.
   `vtk` is replaced by `vtk-osmesa` (from `https://wheels.vtk.org`) so rendering works
   without a GPU. The **Python 3.13** runs install **without** `[fem]` (`vtk-osmesa` has no
   3.13 wheels, found 2026-11-28): the test suite passes with the FE rendering tests
-  skipped, and the FE view block gives the exit-3 message.
+  skipped, and the FE view block gives the exit-4 message.
 - No image comparison (the images differ slightly between GPU and software rendering):
   tests check that the PNG exists, has the requested size, is not one colour, and that
   options change it (deformed ≠ undeformed, constraints on ≠ off).
 - A crash is tested with a job option that only tests use (`"_test_crash": true`, the
-  child calls `os.abort()`), so the error text is checked on both platforms.
+  child reads memory address 0, a real access violation like VTK's), so the error text is
+  checked on both platforms. (Not `os.abort()`: on Windows it exits with code 3, which is
+  why the missing-`[fem]` code is 4, not 3 as first proposed.)
 - The boundary check of spec 00 §6.1 rule 7 covers `apb.femview`.
 
 ### 3.11 Installing (README text, round 8)

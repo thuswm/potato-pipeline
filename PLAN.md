@@ -42,7 +42,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       undeformed outline; hidden properties or element types; title, triad and scale text;
       image size in pixels, white background. Tests: image produced at the right size and
       not blank, the deformed image differs from the undeformed one; no image comparison.
-- [ ] 6. **Child process** (`python -m apb.femview.render_job job.json`): the block's only
+- [x] 6. **Child process** (`python -m apb.femview.render_job job.json`): the block's only
       way to render. A crash (e.g. exit 139, no OpenGL) or a missing PyVista becomes a
       block error with the text from spec 14. Tests include a simulated crash.
 

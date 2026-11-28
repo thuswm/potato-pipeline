@@ -13,7 +13,6 @@ from typing import Any
 
 import numpy as np
 import pyvista as pv
-from pydantic import Field
 
 from apb.femview.camera import Camera, Projection, resolve
 from apb.femview.groups import (
@@ -21,7 +20,7 @@ from apb.femview.groups import (
     EDGE_COLOR,
     OUTLINE_COLOR,
     Group,
-    ViewOptions,
+    ImageOptions,
     groups,
     legend,
     visible_bounds,
@@ -43,26 +42,6 @@ AMBIENT = 0.45
 #: Legend size per entry, as part of the image (width, height).
 LEGEND_WIDTH = 0.09
 LEGEND_ROW = 0.028
-
-
-class ImageOptions(ViewOptions):
-    """Everything about the image besides the model, the deformation and the camera.
-
-    Attributes:
-        projection: ``orthographic`` (true proportions) or ``perspective``.
-        width_px: Image width in pixels.
-        height_px: Image height in pixels.
-        title: Text in the upper left corner (placeholders already filled in).
-        undeformed_outline: Grey outline of the undeformed shells behind a deformed shape.
-        show_legend: Legend of the colours.
-    """
-
-    projection: Projection = "orthographic"
-    width_px: int = Field(default=1600, ge=50, le=8000)
-    height_px: int = Field(default=1000, ge=50, le=8000)
-    title: str = ""
-    undeformed_outline: bool = True
-    show_legend: bool = True
 
 
 @dataclass

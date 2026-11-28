@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from apb.femview.camera import Projection
 from apb.femview.mesh import Elements, FloatArray, IntArray, Mesh
 from apb.figures.colors import COLORS
 
@@ -56,6 +57,26 @@ class ViewOptions(BaseModel):
     hide_kinds: list[str] = []
     edges: bool = True
     constraints: bool = True
+
+
+class ImageOptions(ViewOptions):
+    """Everything about the image besides the model, the deformation and the camera.
+
+    Attributes:
+        projection: ``orthographic`` (true proportions) or ``perspective``.
+        width_px: Image width in pixels.
+        height_px: Image height in pixels.
+        title: Text in the upper left corner (placeholders already filled in).
+        undeformed_outline: Grey outline of the undeformed shells behind a deformed shape.
+        show_legend: Legend of the colours.
+    """
+
+    projection: Projection = "orthographic"
+    width_px: int = Field(default=1600, ge=50, le=8000)
+    height_px: int = Field(default=1000, ge=50, le=8000)
+    title: str = ""
+    undeformed_outline: bool = True
+    show_legend: bool = True
 
 
 @dataclass(frozen=True)
