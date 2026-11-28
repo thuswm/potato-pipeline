@@ -68,7 +68,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
 
 ## D. Example, docs, release
 
-- [ ] 11. **Example:** the test case report gets FE view images: the model with its
+- [x] 11. **Example:** the test case report gets FE view images: the model with its
       boundary conditions and the mode with the largest effective mass (from `modal.h5`),
       and the deformed shape of a global loads subcase. README: the FE view block, the
       `[fem]` install command, and the note on software rendering (`vtk-osmesa`) for PCs

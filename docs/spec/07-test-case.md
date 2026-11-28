@@ -130,6 +130,14 @@ Built with the section editor; only what is placed appears (REP-11):
 4. **4 Local loads**: same, with a sentence saying the loads are zero in this example
 5. **Traceability** (pipeline, the three `.h5` files with Nastran version, script, tool version)
 
+**Figures** (rounds 7 and 8): the FE model with its boundary conditions in the
+introduction; the effective mass graph and the **modes with the largest effective mass in X
+and Y** (FE view blocks with mode `max T1` / `max T2`) in section 2; the margins graph and
+the **deformed shape of the global load case** (seen from -Y) in section 3. The four FE
+view blocks take the `.h5` from the analysis blocks; they need the optional part `[fem]`
+(spec 14), so the whole test case runs only with it. Without it the FE views and the report
+stop with the install message; a test checks that the rest still runs.
+
 Item names are set explicitly (`effective_mass`, `requirement`, `global_margins`,
 `local_margins`, `min_ms_global`, …) because both Python blocks deliver `margins`.
 
@@ -147,7 +155,7 @@ file is reproducible and a test compares it with the generator output).
 
 ## 8. Out of scope (this step)
 
-Mode plots, load table and model update blocks, Nastran/Abaqus run blocks, a real fastener
+Load table and model update blocks, Nastran/Abaqus run blocks, a real fastener
 criterion (separate project), local loads with non-zero results.
 
 The pipeline also uses the optional `limit` input: the Constants block *Project constants*

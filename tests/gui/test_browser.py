@@ -917,6 +917,7 @@ def test_report_editor_refuses_a_name_in_use_and_flags_missing_items(page):
     assert "Choose an item" in last.locator(".apb-section-warning").get_attribute("title")
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_graph_panel_fields_per_kind_and_live_preview(page, workdir: Path):
     """Spec 13 §3.5: plot type buttons, fields per type, reference lines, live preview."""
@@ -961,9 +962,10 @@ def test_graph_panel_fields_per_kind_and_live_preview(page, workdir: Path):
     assert len(graph["params"]["reference_lines"]) == 2
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_test_case_pipeline_runs_in_the_gui(page, workdir: Path):
-    assert counts(page) == (17, 31)
+    assert counts(page) == (21, 39)
     assert node(page, "Frequency requirement").locator(".apb-sub").inner_text() == (
         "Requirement check"
     )
@@ -1003,11 +1005,15 @@ def test_test_case_pipeline_runs_in_the_gui(page, workdir: Path):
         "nastran_messages",
         "mass_plot",
         "margins_plot",
+        "fe_model",
+        "mode_t1",
+        "mode_t2",
+        "global_deformed",
     ]
     assert page.locator(".apb-unused").count() == 0
     assert page.locator(".apb-section-warning:visible").count() == 0
     tab(page, "Sections")
-    open_section(page, 8)  # the modal effective mass table: columns known from the run
+    open_section(page, 9)  # the modal effective mass table: columns known from the run
     assert "FREQUENCY" in page.locator(".apb-columns").inner_text()
     assert page.locator(".apb-format-column input").count() == 8
 
@@ -1033,6 +1039,7 @@ def log_text(page) -> str:
     return page.locator(".apb-log-line").all_inner_texts().__str__()
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_reopened_pipeline_shows_stored_results_without_running(page, server, workdir: Path):
     run_all(page)
@@ -1042,7 +1049,7 @@ def test_reopened_pipeline_shows_stored_results_without_running(page, server, wo
 
     reopen(page, server)
     assert states(page) == {"apb-state-done"}  # recognised as run, nothing was run
-    assert "Stored outputs found for 17 of 17 blocks" in log_text(page)
+    assert "Stored outputs found for 21 of 21 blocks" in log_text(page)
     assert not (workdir / "output" / "x").exists()
 
     select(page, "Frequency requirement")
@@ -1061,10 +1068,11 @@ def test_reopened_pipeline_shows_stored_results_without_running(page, server, wo
 
     # Run: the blocks that are up to date come from the store; the writers run again.
     run_all(page)
-    assert "15 up to date" in log_text(page)
+    assert "19 up to date" in log_text(page)
     assert states(page) == {"apb-state-done"}
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_changes_after_reopening_make_results_outdated(page, server):
     run_all(page)
@@ -1088,6 +1096,7 @@ def test_changes_after_reopening_make_results_outdated(page, server):
     assert "FAIL" in page.locator(".q-tab-panels").first.inner_text()
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_clear_output_of_a_block_clears_everything_downstream(page, workdir: Path):
     run_all(page)
@@ -1112,6 +1121,7 @@ def test_clear_output_of_a_block_clears_everything_downstream(page, workdir: Pat
     assert states(page) == {"apb-state-done"}
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_stored_outputs_dialog_and_clear_all(page, workdir: Path):
     run_all(page)
@@ -1120,9 +1130,9 @@ def test_stored_outputs_dialog_and_clear_all(page, workdir: Path):
     dialog = page.locator(".q-dialog")
     folder = dialog.locator(".apb-stored-folder").inner_text().replace("\\", "/")
     assert ".apb/test_case" in folder
-    assert "17 block(s)" in dialog.locator(".apb-stored-facts").inner_text()
+    assert "21 block(s)" in dialog.locator(".apb-stored-facts").inner_text()
     dialog.get_by_role("button", name="Clear all…").click()
-    page.wait_for_selector("text=Delete the stored outputs of 17 block(s)")
+    page.wait_for_selector("text=Delete the stored outputs of 21 block(s)")
     page.get_by_role("button", name="Clear all", exact=True).click()
     page.wait_for_timeout(1000)
     assert {state_of(page, n) for n in ("Modal results", "Global margins", "Test case report")} == {
@@ -1183,6 +1193,7 @@ def test_input_deck_dialog_lists_decks_and_shows_the_path_end(page):
     assert page.get_by_label("Input file").first.input_value() == "fem/modal.bdf"
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_analysis_blocks_in_the_gui(page):
     notice = page.locator(".q-notification").first.inner_text()
@@ -1265,6 +1276,7 @@ def test_analysis_panel_checks_the_program_and_the_input(page, fake_nastran, wor
     assert "Unknown placeholder" in page.locator(".apb-analysis-problem").inner_text()
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_result_browser_follows_the_connected_analysis(page):
     select(page, "Modal results")
@@ -1439,7 +1451,7 @@ def test_constants_panel_edit_add_rename_delete(page, workdir: Path):
     name.press("Enter")
     page.wait_for_timeout(600)
     assert page.get_by_text("Renamed SF to SF_ult").first.is_visible()
-    assert counts(page) == (17, 31)
+    assert counts(page) == (21, 39)
 
     # Delete the unused constant (no question asked), then save.
     constant_row(page, 2).locator(".apb-constant-delete").click()
@@ -1471,7 +1483,7 @@ def test_deleting_a_used_constant_asks_first(page):
     page.locator(".q-dialog").get_by_role("button", name="Delete").click()
     page.wait_for_timeout(500)
     assert page.locator(".apb-constant-row").count() == 1
-    assert counts(page) == (17, 29)  # its two connectors are gone
+    assert counts(page) == (21, 37)  # its two connectors are gone
 
 
 def test_report_side_panel_summary_and_editor_tabs(page):
@@ -1514,6 +1526,7 @@ def test_rbe2_loads_offers_the_subcases_of_the_file(page, workdir: Path):
 # ---- spec 11 step 4.8: requirement check and table block panels ---------------------------
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_requirement_panel_shows_the_connected_limit_and_unit_list(page):
     select(page, "Frequency requirement")
@@ -1586,6 +1599,7 @@ def test_rename_table_lists_the_columns(page, workdir: Path):
 # ---- spec 11 step 4.9: file lines, Excel, fastener and constants panels -------------------
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_file_lines_and_sheet_name_per_table(page, workdir: Path):
     select(page, "Locations")

@@ -48,12 +48,14 @@ def test_pipeline_file_is_what_the_generator_writes():
     assert PIPELINE.read_text(encoding="utf-8") == module.build().to_json()
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_whole_pipeline_runs(outcome):
     _, result = outcome
     assert result.ok
-    assert len(result.results) == 17
+    assert len(result.results) == 21
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_the_analyses_check_their_f06_files(outcome):
     _, result = outcome
     assert [result.output(b, "status") for b in ("modal_run", "global_run", "local_run")] == [
@@ -78,6 +80,7 @@ def test_the_analyses_check_their_f06_files(outcome):
     assert not any(line.startswith("WARNING") for line in result.results["global_run"].log)
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_first_eigenfrequency_requirement(outcome):
     _, result = outcome
     assert result.output("f1", "value").value == pytest.approx(25.7119, abs=1e-4)
@@ -103,6 +106,7 @@ EXPECTED = {  # (EID, location) -> margin of safety for the global loads (spec 0
 }
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_global_margins_per_element_and_location(outcome):
     _, result = outcome
     table: pd.DataFrame = result.output("global_margins", "margins")
@@ -119,6 +123,7 @@ def test_global_margins_per_element_and_location(outcome):
     )
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_local_loads_are_zero_and_have_no_margins(outcome):
     _, result = outcome
     table = result.output("local_margins", "margins")
@@ -132,6 +137,7 @@ def test_local_loads_are_zero_and_have_no_margins(outcome):
     )
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_excel_workbook(outcome):
     out, _ = outcome
     book = openpyxl.load_workbook(out / "output" / "test_case_modal.xlsx")
@@ -157,6 +163,7 @@ def shaded(table) -> int:
     return xml.count(f'w:fill="{HIGHLIGHT}"')
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_word_report(outcome):
     out, _ = outcome
     doc = Document(str(out / "output" / "test_case_report.docx"))
@@ -167,8 +174,10 @@ def test_word_report(outcome):
         "higher than 20.0 Hz" in t and "factor on the CBUSH loads is 1.50" in t for t in text
     )
     assert any("Unit system SI" in t for t in text)
-    # The two graphs (spec 13 §3.6), placed at their own width of 16 cm.
-    assert [round(shape.width.cm) for shape in doc.inline_shapes] == [16, 16]
+    # The FE model, the two graphs (spec 13 §3.6), two mode shapes and the deformed shape
+    # (spec 14), placed at their own width of 16 cm.
+    assert [round(shape.width.cm) for shape in doc.inline_shapes] == [16] * 6
+    assert any(t.endswith(": Mode with the largest effective mass in X (T1)") for t in text)
     assert any(t.endswith(": Translational effective mass per mode") for t in text)
     headings = [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]
     assert headings == [
@@ -219,6 +228,7 @@ def test_word_report(outcome):
     assert "scripts/cbush_margins.py" in trace and "test_case/locations.csv" in trace
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_a_failing_requirement_is_reported_not_hidden(tmp_path):
     _, _, result = run(tmp_path, f_min=30.0)
     assert result.ok  # a failed requirement does not stop the pipeline
@@ -233,6 +243,7 @@ def test_a_failing_requirement_is_reported_not_hidden(tmp_path):
     assert shaded(requirement) > 0  # the row of the failed requirement is highlighted
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_second_run_takes_unchanged_blocks_from_the_cache(tmp_path):
     pipeline, executor, first = run(tmp_path)
     assert first.ok and not any(r.cached for r in first.results.values())
@@ -255,6 +266,10 @@ def test_second_run_takes_unchanged_blocks_from_the_cache(tmp_path):
         "local_margins",
         "mass_graph",
         "margins_graph",
+        "model_view",
+        "mode_t1_view",
+        "mode_t2_view",
+        "global_view",
     }  # the report and the workbook always run
 
 
@@ -269,8 +284,24 @@ def test_the_run_records_of_the_example_decks_still_match():
         assert record.input_hash == fingerprint([deck], deck.parent)[0], job
 
 
+@pytest.mark.fem  # the test case has FE view blocks
 def test_no_analysis_warns_about_file_times(outcome):
     """With a run record the result does not depend on when the files were copied."""
     _, result = outcome
     for block in ("modal_run", "global_run"):
         assert not any(line.startswith("WARNING") for line in result.results[block].log), block
+
+
+def test_without_fem_only_the_fe_views_and_the_report_fail(tmp_path, monkeypatch):
+    """Spec 14 §3.9: without [fem] the FE views say how to install it; the rest runs."""
+    from apb.femview import runner
+
+    monkeypatch.setattr(runner, "have_fem", lambda: False)
+    _, _, result = run(tmp_path)
+    assert not result.ok
+    failed = {b for b, r in result.results.items() if r.error}
+    views = {"model_view", "mode_t1_view", "mode_t2_view", "global_view"}
+    assert views <= failed
+    assert failed - views <= {"report"}  # the report needs the images
+    assert 'pip install "analysis-pipeline-builder[fem]"' in result.results["model_view"].error
+    assert result.output("req", "status") == "PASS"

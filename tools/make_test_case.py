@@ -186,6 +186,32 @@ def build() -> PipelineModel:
     )
     p.connect("global_margins.margins", "margins_graph.table")
 
+    # Images of the FE model for the report (spec 14; needs the optional part [fem])
+    block("fem.view", "model_view", "FE model view", 940, 40)
+    p.connect("modal_run.h5", "model_view.file")
+    for direction, y in (("T1", 160), ("T2", 280)):
+        block(
+            "fem.view",
+            f"mode_{direction.lower()}_view",
+            f"Main mode {direction}",
+            940,
+            y,
+            show="mode",
+            mode=f"max {direction}",
+        )
+        p.connect("modal_run.h5", f"mode_{direction.lower()}_view.file")
+    block(
+        "fem.view",
+        "global_view",
+        "Global deformed shape",
+        940,
+        700,
+        show="deformed",
+        camera="-y",
+        color_by="type",
+    )
+    p.connect("global_run.h5", "global_view.file")
+
     # Report
     sections: list[dict[str, object]] = [
         {"kind": "title"},
@@ -196,6 +222,11 @@ def build() -> PipelineModel:
             "CBUSH elements of an example structure (fake data, real MSC Nastran result files). "
             "The first eigenfrequency must be higher than {f_min:.1f}; the safety "
             "factor on the CBUSH loads is {SF:.2f}.",
+        },
+        {
+            "kind": "figure",
+            "item": "fe_model",
+            "caption": "FE model with its boundary conditions, coloured by property",
         },
         {
             "kind": "table",
@@ -225,6 +256,20 @@ def build() -> PipelineModel:
             "default_format": "0.0",
         },
         {"kind": "figure", "item": "mass_plot", "caption": "Translational effective mass per mode"},
+        {
+            "kind": "paragraph",
+            "text": "The modes with the largest effective mass in the X and Y directions:",
+        },
+        {
+            "kind": "figure",
+            "item": "mode_t1",
+            "caption": "Mode with the largest effective mass in X (T1)",
+        },
+        {
+            "kind": "figure",
+            "item": "mode_t2",
+            "caption": "Mode with the largest effective mass in Y (T2)",
+        },
         {"kind": "heading", "text": "3 Global loads"},
         {
             "kind": "paragraph",
@@ -245,6 +290,11 @@ def build() -> PipelineModel:
             "caption": "Global loads: margin of safety per CBUSH and location",
         },
         {"kind": "paragraph", "text": "Minimum margin of safety: {min_ms_global:.2f}."},
+        {
+            "kind": "figure",
+            "item": "global_deformed",
+            "caption": "Global loads: deformed shape (seen from -Y)",
+        },
         {"kind": "heading", "text": "4 Local loads"},
         {
             "kind": "paragraph",
@@ -278,7 +328,7 @@ def build() -> PipelineModel:
         "report.word",
         "report",
         "Test case report",
-        940,
+        1260,
         300,
         output_file="output/test_case_report.docx",
         metadata={
@@ -303,6 +353,10 @@ def build() -> PipelineModel:
         ("msgs.table", "nastran_messages"),
         ("mass_graph.figure", "mass_plot"),
         ("margins_graph.figure", "margins_plot"),
+        ("model_view.figure", "fe_model"),
+        ("mode_t1_view.figure", "mode_t1"),
+        ("mode_t2_view.figure", "mode_t2"),
+        ("global_view.figure", "global_deformed"),
     ):
         p.connect(source, "report.items", name=name)
     for number, connection in enumerate(p.connections, start=1):

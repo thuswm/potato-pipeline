@@ -65,10 +65,33 @@ python -m pip install git+https://github.com/thuswm/potato-pipeline
 To update, download the new version and run `python -m pip install .` again in the same
 environment.
 
+### FE view (optional)
+
+The *FE view* block draws images of the FE model (the model, deformed shapes, mode shapes)
+for the report. It needs PyVista/VTK, about 800 MB, so it is not installed by default. Add
+it with:
+
+```sh
+python -m pip install ".[fem]"            # in the downloaded folder
+python -m pip install "analysis-pipeline-builder[fem] @ git+https://github.com/thuswm/potato-pipeline"
+```
+
+The example `examples/test_case.apb.json` uses it; without it, its FE view blocks (and so
+the report) stop with a message saying this command.
+
+**FE view without a graphics card.** On a virtual machine, a remote server or a PC without
+working OpenGL, drawing can fail with "no usable OpenGL on this computer". Replace VTK with
+its software rendering build (slower, works everywhere; Python 3.12 only for now):
+
+```sh
+python -m pip uninstall -y vtk
+python -m pip install --extra-index-url https://wheels.vtk.org vtk-osmesa
+```
+
 ### With uv
 
 ```sh
-uv sync
+uv sync --extra fem          # without "--extra fem": no FE view
 uv run apb gui examples/test_case.apb.json
 ```
 
@@ -91,6 +114,7 @@ apb h5view examples/fem/modal.h5            # look through an HDF5 result file
 | Loads / checks | Fastener loads (tension/shear), requirement check |
 | Python | Your own `run(...)` function in a `.py` file, with templates |
 | Figures | **Graph**: line, scatter, bar, horizontal bar, step, area, histogram and box plots from a table, with series per load case, reference lines and highlighting, sized for the report |
+| Figures | **FE view** (optional `[fem]`): an image of the FE model from a Nastran `.h5`, the model with its boundary conditions, a deformed shape or a mode shape (also "the mode with the largest effective mass in X"), seen from a view you set once by rotating the model |
 | Output | Write Excel, write CSV, Word report |
 
 ## Configuration
@@ -182,7 +206,7 @@ Saving a Python block to a personal or team library straight from the GUI is pla
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```sh
-uv sync                     # create .venv with Python 3.12 and all dependencies
+uv sync --extra fem         # create .venv with Python 3.12, all dependencies and [fem]
 uv run pytest               # tests
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
@@ -192,3 +216,6 @@ uv run apb gui examples/test_case.apb.json        # modal + CBUSH margins on rea
 uv run apb h5view examples/fem/modal.h5           # look through an HDF5 result file
 uv run playwright install chromium                # once, for the browser tests
 ```
+
+Tests that draw FE view images are marked `fem` and are skipped without PyVista.
+`uv run python tools/femview_perf.py OUT_DIR` times the FE view on a 100 000-element model.

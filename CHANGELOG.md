@@ -7,6 +7,25 @@ a minor release may break pipeline files; such changes are listed under **Breaki
 
 ## [Unreleased]
 
+### Added
+- **FE view** block (category *Figures*, optional part `[fem]`): an image of the FE model
+  from an MSC Nastran `.h5` for the report: the model with its boundary conditions, the
+  deformed shape of a subcase, or a mode shape (by number or "the mode with the largest
+  effective mass in T1 … R3"). CQUAD4, CBUSH, RBE2 and CONM2; colour by property, element
+  type or one colour, with a legend; hide properties or element types; orthographic or
+  perspective. The panel offers the subcases, modes and properties of the file and shows the
+  image while you edit.
+- *Set view…*: turn, pan and zoom the model in a 3D view in the browser, then *Use this
+  view*; the image is drawn from that view on every run.
+- Install with `python -m pip install ".[fem]"` (PyVista/VTK, about 800 MB). The image is
+  drawn in a separate process: on a PC without usable OpenGL the block reports it instead of
+  closing the tool (README: *FE view without a graphics card*).
+- The test case report shows the FE model, the modes with the largest effective mass in X
+  and Y, and the deformed shape of the global load case.
+
+### Changed
+- Stored figures keep their own resolution (an FE view image is not rescaled to 300 dpi).
+
 ## [0.3.0] - 2026-11-28
 
 ### Added
