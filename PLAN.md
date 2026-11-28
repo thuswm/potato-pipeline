@@ -1,0 +1,97 @@
+# PLAN — round 8 (2026-11-28)
+
+Status: **draft, awaiting approval.** Completed plans are archived in `docs/plans/`.
+
+Release at the end of the round: **0.4.0** (spec 12).
+
+Scope: build the **FE view block** from spec 14 and the round 7 prototype. Decided
+2026-11-28: standard `vtk` wheel, rendering in a child process, PyVista as the optional
+extra `[fem]`, CI with `vtk-osmesa`. The data processing tool stays in round 9 (user,
+2026-11-28).
+
+Each step starts with its spec change (first proposal, user reviews), then code and tests.
+Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads.h5`
+(CBUSH, CONM2, RBE2, displacements).
+
+## A. Groundwork
+
+- [ ] 1. **Spec 14 completed** (status → reviewed): how the child process is called (a job
+      file in, a PNG and a short result file out, exit code → block error text), what the
+      block says when `[fem]` is not installed, the test approach (FE tests are skipped
+      when PyVista is missing; CI installs `vtk-osmesa`), and the install text for the
+      README. User reviews.
+- [ ] 2. **Optional extra `[fem]`** in `pyproject.toml` (`pyvista`; `vtk` comes with it),
+      and in the development environment. **CI:** the main workflow installs `vtk-osmesa`
+      on Linux and Windows and runs the FE tests; one extra job without `[fem]` checks that
+      the tool starts and the FE view block reports the missing extra clearly. The
+      prototype workflow is removed.
+
+## B. Package `apb.femview` (separable, spec 00 §6.1)
+
+- [ ] 3. **Mesh reader** (`mesh.py`, `nastran_h5.py`): grids, CQUAD4, CBUSH, RBE2, CONM2,
+      property IDs; constraints from SPC/SPC1 and the GRID `PS` field; displacements per
+      subcase and eigenvectors per mode with their frequency. Other element types are
+      listed and skipped; a grid outside the basic system stops with the message from
+      spec 14 §3.2. Tests on the three example files.
+- [ ] 4. **Camera** (`camera.py`): the camera values, standard views (iso, ±X, ±Y, ±Z),
+      *Fit*, orthographic and perspective. Pure numpy, unit tests.
+- [ ] 5. **Rendering** (`render.py`): faces with edges, CBUSH lines, RBE2 spiders, CONM2
+      points; colour by type, property or one colour, with a legend; constraint symbols
+      with their DOFs; deformed shape / mode shape with automatic or fixed scale and the
+      undeformed outline; hidden properties or element types; title, triad and scale text;
+      image size in pixels, white background. Tests: image produced at the right size and
+      not blank, the deformed image differs from the undeformed one; no image comparison.
+- [ ] 6. **Child process** (`python -m apb.femview.render_job job.json`): the block's only
+      way to render. A crash (e.g. exit 139, no OpenGL) or a missing PyVista becomes a
+      block error with the text from spec 14. Tests include a simulated crash.
+
+## C. Block and GUI
+
+- [ ] 7. **Block `fem.view`** (*FE view*, category *Figures*): `h5` input port or `file`
+      parameter, `figure` output; the parameters of spec 14 §3.3, incl. mode by number or
+      *largest effective mass in T1 … R3* (FV-10); title with `{mode}`, `{frequency}`,
+      `{subcase}`, `{scale}`; width in cm for the report; mesh cached per file and
+      modification time. Tests for each `show` value and the report figure.
+- [ ] 8. **Panel:** only the fields of the chosen `show`; subcase and mode drop-downs filled
+      from the file (mode with its frequency); colour, hide, edges, constraints,
+      projection; standard view buttons; live preview of the image after a change (as the
+      Graph block). Browser tests.
+- [ ] 9. **View dialog** (*Set view…*): glTF export (`scene_export.py`; Z up turned to the
+      browser's Y up, colours per element), 3D view in `ui.scene` with rotate / pan / zoom
+      as on the canvas, standard views, *Fit*, projection switch, deformed shape shown;
+      *Use this view* stores the camera and shows the rendered image next to the 3D view.
+      Browser tests: the dialog opens, *Use this view* changes `camera` and the image.
+- [ ] 10. **Performance check** against spec 14 §3.6 with a generated 100 000-element
+      shell model (read, render, glTF, dialog opening). Measured times in spec 14; fixes
+      only where a target is missed.
+
+## D. Example, docs, release
+
+- [ ] 11. **Example:** the test case report gets FE view images: the model with its
+      boundary conditions and the mode with the largest effective mass (from `modal.h5`),
+      and the deformed shape of a global loads subcase. README: the FE view block, the
+      `[fem]` install command, and the note on software rendering (`vtk-osmesa`) for PCs
+      without usable OpenGL. The prototype script `tools/prototypes/femview_render.py` is
+      removed.
+- [ ] 12. **Release 0.4.0:** CI on `test/round-8`, Windows test by the user (checklist
+      written here before the test: install with `[fem]`, the test case images, *Set
+      view…*, install without `[fem]`), changelog, version, tag, push to `main`, GitHub
+      release, test branch deleted (by the user).
+
+## Moved out
+
+- **Data processing tool** → round 9, spec first. Input from the user's notes
+  (2026-11-28): table data with pandas DataFrames at its core; a GUI where the user sets up
+  the processing steps; data and processing kept strictly separate; the processing is a
+  Python script; first functions: row filters and new columns from formulas on other
+  columns; first output: the code of a Python block, later also a standalone script.
+  The per-tool package proposal (spec 00 §6.1) is made with it.
+- **Canvas multi-select** → round 9 (Ctrl+click, Shift+drag box select, move/delete
+  together, "N blocks selected").
+- **User block library** → round 9, spec first.
+- **FE view, later:** contours (FV-12, FV-13), further element types (FV-02b), other
+  coordinate systems, several images per block (FV-14).
+- **Comparing runs** (user's future ideas): keep input data and the chain of earlier runs
+  (maybe the results) to compare them → not planned yet.
+- **Round 5 part B** (load case names from the file, several subcases in one run; spec 02
+  §3.10) → backlog.
