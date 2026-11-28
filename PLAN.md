@@ -34,7 +34,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       subcase and eigenvectors per mode with their frequency. Other element types are
       listed and skipped; a grid outside the basic system stops with the message from
       spec 14 §3.2. Tests on the three example files.
-- [ ] 4. **Camera** (`camera.py`): the camera values, standard views (iso, ±X, ±Y, ±Z),
+- [x] 4. **Camera** (`camera.py`): the camera values, standard views (iso, ±X, ±Y, ±Z),
       *Fit*, orthographic and perspective. Pure numpy, unit tests.
 - [ ] 5. **Rendering** (`render.py`): faces with edges, CBUSH lines, RBE2 spiders, CONM2
       points; colour by type, property or one colour, with a legend; constraint symbols
