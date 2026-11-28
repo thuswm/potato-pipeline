@@ -66,6 +66,11 @@ plugins = ["pydantic.mypy"]
 module = ["h5py", "h5py.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# The optional part [fem] (spec 14): type-checked where installed, ignored where not.
+module = ["pyvista", "pyvista.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
