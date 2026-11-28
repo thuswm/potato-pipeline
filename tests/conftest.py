@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -21,6 +22,19 @@ FEM_DIR = Path(__file__).resolve().parents[1] / "examples" / "fem"
 MODAL_H5 = FEM_DIR / "modal.h5"
 GLOBAL_H5 = FEM_DIR / "global_loads.h5"
 LOCAL_H5 = FEM_DIR / "local_loads.h5"
+
+#: True when the optional part ``[fem]`` (PyVista/VTK) is installed (spec 14 §3.10).
+HAVE_FEM = importlib.util.find_spec("pyvista") is not None
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Skip the tests marked ``fem`` when PyVista is not installed (spec 14 §3.10)."""
+    if HAVE_FEM:
+        return
+    skip = pytest.mark.skip(reason="optional part [fem] (PyVista/VTK) not installed")
+    for item in items:
+        if "fem" in item.keywords:
+            item.add_marker(skip)
 
 
 class SourceParams(BaseModel):

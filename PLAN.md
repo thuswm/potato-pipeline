@@ -21,7 +21,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       block says when `[fem]` is not installed, the test approach (FE tests are skipped
       when PyVista is missing; CI installs `vtk-osmesa`), and the install text for the
       README. User reviews.
-- [ ] 2. **Optional extra `[fem]`** in `pyproject.toml` (`pyvista`; `vtk` comes with it),
+- [x] 2. **Optional extra `[fem]`** in `pyproject.toml` (`pyvista`; `vtk` comes with it),
       and in the development environment. **CI:** the main workflow installs `vtk-osmesa`
       on Linux and Windows and runs the FE tests; one extra job without `[fem]` checks that
       the tool starts and the FE view block reports the missing extra clearly. The

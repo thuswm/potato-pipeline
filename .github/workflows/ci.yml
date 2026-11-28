@@ -19,9 +19,32 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: uv sync --locked
+      - run: uv sync --locked --extra fem
+      # No GPU on the CI machines: swap the plain VTK wheel for its software rendering
+      # build (spec 14 §3.10). UV_NO_SYNC stops `uv run` from putting the plain wheel back.
+      - name: VTK software rendering
+        shell: bash
+        run: |
+          uv pip uninstall vtk
+          uv pip install --extra-index-url https://wheels.vtk.org vtk-osmesa
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
       - run: uv run playwright install --with-deps chromium
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy src
+      - run: uv run pytest
+
+  # Without the optional part [fem]: the tool works, the FE rendering tests are skipped and
+  # the FE view block says how to install it (spec 14 §3.9, §3.10).
+  test-without-fem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: PyVista is not installed
+        run: uv run python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('pyvista') is not None)"
+      - run: uv run playwright install --with-deps chromium
       - run: uv run pytest
