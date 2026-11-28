@@ -81,23 +81,23 @@ Results: `RESULT/NODAL/DISPLACEMENT` (subcase via `DOMAIN_ID` → `SUBCASE`) and
 
 | Port | Type | |
 |------|------|-|
-| `h5` (in, optional) | Text | The `.h5` path (e.g. from the Nastran analysis block); overrides `file` |
+| `file` (in, optional) | Text | The `.h5` path (e.g. from the Nastran analysis block); overrides the `file` parameter. Named as on the other HDF5 blocks (round 8) |
 | `figure` (out) | Figure | The image (a PNG with `savefig`, like a stored figure, spec 08 §3.3) |
 
 | Parameter | Values | Default |
 |-----------|--------|---------|
 | `file` | `.h5` file | empty |
 | `show` | `model`, `deformed` (subcase), `mode` | `model` |
-| `subcase` / `mode` | number (mode also `max T1` … `max R3`, FV-10) | first |
-| `scale` | `auto` or a number | `auto` (10 % of the model size) |
+| `subcase` / `mode` | number; `mode` is text: a number or `max T1` … `max R3` (FV-10, from `MODAL/MODAL_MASS_FRACTION`) | first |
+| `scale` | empty (automatic) or a number | automatic (10 % of the model size, rounded to 2 digits) |
 | `undeformed_outline` | bool | true for deformed/mode |
 | `color_by` | `type`, `property`, `uniform` | `property` |
-| `hide` | properties (PIDs) and/or element types | none |
+| `hide_pids`, `hide_kinds` | properties (PIDs), element types | none |
 | `edges` | bool | true |
 | `constraints` | bool (FV-02a) | true |
 | `projection` | `orthographic`, `perspective` | `orthographic` |
 | `camera` | `{position, focal_point, view_up, parallel_scale, view_angle}` or a standard view name (`iso`, `+x`, …) | `iso` |
-| `title` | text with `{mode}`, `{frequency}`, `{subcase}`, `{scale}` | per `show` (FV-08) |
+| `title` | text with `{mode}`, `{frequency}`, `{subcase}`, `{scale}` | per `show` (FV-08): none for the model, `Subcase {subcase} - deformed`, `Mode {mode} - {frequency} Hz`; the scale is always written in the lower right corner |
 | `width_px`, `height_px` | int | 1600 × 1000 |
 | `width_cm` | number (size in the report) | 16 |
 

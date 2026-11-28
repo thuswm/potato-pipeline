@@ -77,6 +77,7 @@ class StoredFigure:
     def __init__(self, png: bytes, dpi: int = FIGURE_DPI, width_cm: float | None = None) -> None:
         self._png = png
         self._dpi = dpi
+        self.apb_dpi = int(dpi)  # its real resolution: the report keeps it (spec 13 §3.4)
         if width_cm is not None:
             self.apb_width_cm = float(width_cm)
 
@@ -232,13 +233,15 @@ def decode_value(desc: Mapping[str, Any], folder: Path) -> Any:
 
 def _encode_figure(figure: Any, folder: Path, stem: str) -> Description:
     buffer = io.BytesIO()
+    own_dpi = getattr(figure, "apb_dpi", None)  # e.g. an FE view image: kept, not rescaled
+    dpi = int(own_dpi) if isinstance(own_dpi, int | float) and own_dpi > 0 else FIGURE_DPI
     try:
-        figure.savefig(buffer, format="png", dpi=FIGURE_DPI, bbox_inches="tight")
+        figure.savefig(buffer, format="png", dpi=dpi, bbox_inches="tight")
     except Exception as exc:
         raise StoreError(f"the figure cannot be rendered: {exc}") from exc
     data = buffer.getvalue()
     (folder / f"{stem}.png").write_bytes(data)
-    desc: Description = {"kind": "figure", "file": f"{stem}.png", "dpi": FIGURE_DPI}
+    desc: Description = {"kind": "figure", "file": f"{stem}.png", "dpi": dpi}
     width = getattr(figure, "apb_width_cm", None)
     if isinstance(width, int | float) and width > 0:
         desc["width_cm"] = float(width)  # the report's default width (spec 13 §3.4)

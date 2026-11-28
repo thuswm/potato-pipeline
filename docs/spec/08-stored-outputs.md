@@ -108,7 +108,7 @@ The kind of a stored value follows its **runtime type**, not the declared port t
 | Number (`int`, `float`, also NaN and ±inf) | JSON: `type`, `value` (special values as the strings `"nan"`, `"inf"`, `"-inf"`) | `int` or `float` |
 | Number with unit (`Quantity`) | the same plus `unit` | `Quantity` |
 | Text | JSON string (any Unicode) | `str` |
-| Figure (matplotlib) | `<port>.png`, rendered at 300 dpi | `StoredFigure` (see below) |
+| Figure (matplotlib, or an image with `savefig` such as the FE view) | `<port>.png`, rendered at the figure's own resolution (`apb_dpi`), else 300 dpi | `StoredFigure` (see below) |
 | Anything else (`Any` ports) | JSON if it consists of `None`, `bool`, numbers, text, lists and dicts of these; otherwise **not stored** | the same structure |
 
 **Tables.** Column names and the index are kept out of Parquet, whose column names must be
@@ -135,7 +135,9 @@ block can also keep its figure only in memory, nothing breaks: a block that has 
 output and runs in the current session gives the live figure to its successors; only
 blocks restored from the store give the image. A figure made for a size in the report
 (`apb_width_cm`, spec 13 §3.4) keeps that width in its description (`"width_cm"`), so a
-restored figure is placed at the same width.
+restored figure is placed at the same width. A `StoredFigure` reports its resolution as
+`apb_dpi`, so the report and a second store keep the image as it is instead of rescaling it
+(round 8, 2026-11-28: the FE view block outputs a `StoredFigure` drawn at its pixel size).
 
 **Not stored (STO-10):** values the formats above cannot hold; failed, skipped or stopped
 blocks (there is nothing valid to store); blocks of an unknown type.

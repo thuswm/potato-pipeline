@@ -10,6 +10,7 @@ from apb.engine.block import Block
 def builtin_blocks() -> list[type[Block[Any]]]:
     """Return all block types shipped with the tool."""
     from apb.blocks.check.requirement import BLOCKS as CHECK
+    from apb.blocks.fem.view import BLOCKS as FEMVIEW
     from apb.blocks.figures.graph import BLOCKS as GRAPH
     from apb.blocks.loads.fastener import BLOCKS as FASTENER
     from apb.blocks.nastran.analysis import BLOCKS as ANALYSIS
@@ -38,6 +39,7 @@ def builtin_blocks() -> list[type[Block[Any]]]:
         *CHECK,
         *PYTHON,
         *GRAPH,
+        *FEMVIEW,
         *EXCEL,
         *CSV,
         *REPORT,

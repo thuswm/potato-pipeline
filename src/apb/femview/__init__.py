@@ -7,7 +7,14 @@ runs in a child process (spec 14 §3.8).
 """
 
 from apb.femview.mesh import Elements, Mesh, MeshError, NodalField, ResultCase
-from apb.femview.nastran_h5 import list_results, read_field, read_mesh
+from apb.femview.nastran_h5 import (
+    cached_mesh,
+    cached_results,
+    largest_mass_mode,
+    list_results,
+    read_field,
+    read_mesh,
+)
 
 __all__ = [
     "Elements",
@@ -15,6 +22,9 @@ __all__ = [
     "MeshError",
     "NodalField",
     "ResultCase",
+    "cached_mesh",
+    "cached_results",
+    "largest_mass_mode",
     "list_results",
     "read_field",
     "read_mesh",

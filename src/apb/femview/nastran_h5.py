@@ -7,6 +7,7 @@ in the basic coordinate system (``CP = CD = 0``) for now.
 
 from __future__ import annotations
 
+import functools
 from pathlib import Path
 from typing import Any
 
@@ -259,3 +260,59 @@ def _frequencies(h5: h5py.File) -> dict[int, float]:
     if rows is None:
         return {}
     return {int(r["MODE"]): float(r["FREQ"]) for r in rows}
+
+
+#: Directions for "the mode with the largest effective mass" (spec 14 FV-10).
+MASS_DIRECTIONS = ("T1", "T2", "T3", "R1", "R2", "R3")
+
+
+def largest_mass_mode(path: Path | str, direction: str) -> int:
+    """The mode with the largest effective mass fraction in one direction (FV-10).
+
+    Args:
+        path: The ``.h5`` file of a modal analysis with ``MEFFMASS`` output.
+        direction: One of :data:`MASS_DIRECTIONS`.
+
+    Returns:
+        The mode number.
+
+    Raises:
+        MeshError: If the direction is unknown or the file has no effective mass fractions.
+    """
+    if direction not in MASS_DIRECTIONS:
+        raise MeshError(f"unknown direction {direction!r}; use one of {', '.join(MASS_DIRECTIONS)}")
+    with h5py.File(path, "r") as h5:
+        rows = _dataset(h5, f"{_RESULT}/MODAL/MODAL_MASS_FRACTION")
+    if rows is None or len(rows) == 0:
+        raise MeshError(
+            f"{Path(path).name} has no effective mass fractions (MEFFMASS output), so the mode "
+            f"with the largest mass in {direction} is not known; choose the mode by number"
+        )
+    column = np.asarray(rows[f"{direction}_FRAC"], dtype=np.float64)
+    return int(rows["MODE"][int(np.argmax(column))])
+
+
+@functools.lru_cache(maxsize=8)
+def _cached_mesh(path: str, mtime_ns: int, size: int) -> Mesh:
+    return read_mesh(path)
+
+
+@functools.lru_cache(maxsize=8)
+def _cached_results(path: str, mtime_ns: int, size: int) -> tuple[ResultCase, ...]:
+    return tuple(list_results(path))
+
+
+def cached_mesh(path: Path | str) -> Mesh:
+    """:func:`read_mesh`, kept per file and modification time (spec 14 §3.6).
+
+    Used by the GUI (panel, view dialog) so a second look at the same file does not read
+    it again; a changed file is read anew.
+    """
+    stat = Path(path).stat()
+    return _cached_mesh(str(Path(path).resolve()), stat.st_mtime_ns, stat.st_size)
+
+
+def cached_results(path: Path | str) -> list[ResultCase]:
+    """:func:`list_results`, kept per file and modification time (spec 14 §3.6)."""
+    stat = Path(path).stat()
+    return list(_cached_results(str(Path(path).resolve()), stat.st_mtime_ns, stat.st_size))

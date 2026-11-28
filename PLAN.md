@@ -48,7 +48,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
 
 ## C. Block and GUI
 
-- [ ] 7. **Block `fem.view`** (*FE view*, category *Figures*): `h5` input port or `file`
+- [x] 7. **Block `fem.view`** (*FE view*, category *Figures*): `h5` input port or `file`
       parameter, `figure` output; the parameters of spec 14 §3.3, incl. mode by number or
       *largest effective mass in T1 … R3* (FV-10); title with `{mode}`, `{frequency}`,
       `{subcase}`, `{scale}`; width in cm for the report; mesh cached per file and

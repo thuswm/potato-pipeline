@@ -46,6 +46,8 @@ class Job(BaseModel):
         show: ``model``, ``deformed`` (a subcase) or ``mode``.
         subcase: Subcase for ``deformed`` (``None``: the first).
         mode: Mode number for ``mode`` (``None``: the first).
+        mode_by: Instead of ``mode``: the mode with the largest effective mass fraction in
+            this direction (``T1`` … ``R3``, spec 14 FV-10).
         scale: Deformation scale; ``None`` for automatic.
         camera: Standard view name or stored camera.
         title: Title; ``{mode}``, ``{frequency}``, ``{subcase}``, ``{scale}`` are filled in
@@ -60,6 +62,7 @@ class Job(BaseModel):
     show: Show = "model"
     subcase: int | None = None
     mode: int | None = None
+    mode_by: Literal["T1", "T2", "T3", "R1", "R2", "R3"] | None = None
     scale: float | None = None
     camera: Camera | str = "iso"
     title: str = ""
@@ -143,7 +146,7 @@ def run(job: Job) -> JobResult:
         apb.femview.mesh.MeshError: If the model cannot be shown.
     """
     from apb.femview.mesh import NodalField, auto_scale
-    from apb.femview.nastran_h5 import list_results, read_field, read_mesh
+    from apb.femview.nastran_h5 import largest_mass_mode, list_results, read_field, read_mesh
     from apb.femview.render import render_png
 
     mesh = read_mesh(job.h5)
@@ -157,6 +160,8 @@ def run(job: Job) -> JobResult:
             what = "mode shapes" if job.show == "mode" else "static displacements"
             raise InputError(f"{Path(job.h5).name} has no {what}")
         wanted = job.mode if job.show == "mode" else job.subcase
+        if job.show == "mode" and job.mode_by is not None:
+            wanted = largest_mass_mode(job.h5, job.mode_by)
         if wanted is None:
             case = cases[0]
         else:
