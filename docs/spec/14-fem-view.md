@@ -1,7 +1,7 @@
 # 14 — FE View Block (images of the FE model)
 
-Status: **first proposal** (2026-11-26). The spec is reviewed in round 7 and built in
-round 8. Decided 2026-11-26: renderer **VTK via PyVista**, an optional extra `[fem]` (changed 2026-11-28 from normal dependency); the first
+Status: **reviewed** (round 7, 2026-11-26); §3.8–3.11 added for round 8 (2026-11-28, first
+proposal, to be reviewed). Built in round 8. Decided 2026-11-26: renderer **VTK via PyVista**, an optional extra `[fem]` (changed 2026-11-28 from normal dependency); the first
 version shows the **undeformed model with boundary conditions** and **deformed shapes / mode
 shapes** of models with the elements CQUAD4, CBUSH, RBE2 and CONM2, in the basic coordinate
 system; orthographic and perspective projection. Contours come later.
@@ -45,7 +45,8 @@ src/apb/femview/          # no imports from apb.engine or apb.gui: can become it
     nastran_h5.py         # read Mesh + displacement/eigenvector fields from an MSC .h5 (h5py)
     camera.py             # Camera (position, focal point, view up, parallel scale, projection), standard views
     render.py             # Mesh (+ deformation) + Camera + options -> PNG bytes (PyVista, off-screen)
-    scene_export.py       # Mesh -> glTF for the interactive view in the browser
+    scene_export.py       # Mesh -> glTF for the interactive view in the browser (numpy only, §3.8)
+    render_job.py         # child process entry point: job file -> PNG (§3.8)
 src/apb/blocks/fem/view.py   # the block (uses apb.femview only)
 src/apb/gui/femview_editor.py # the view dialog
 ```
@@ -180,6 +181,98 @@ download) but **about 560 MB installed** for VTK alone (1.1 GB for the whole env
 with PyVista and its dependencies in CI, versus a few hundred MB for the tool today). This
 led to the optional extra (open question 6).
 
+### 3.8 Rendering in a child process (round 8, first proposal)
+
+VTK is only ever loaded in a **child process**, never in the GUI or engine process
+(§3.4, consequence 1). Reading the `.h5` (h5py) and writing the glTF for the browser
+(numpy) do not need VTK, so they run in the tool's own process.
+
+**glTF without VTK.** The prototype exported glTF through PyVista (`export_gltf`), which
+needs VTK and a render window, so it could crash the GUI on a PC without OpenGL.
+`scene_export.py` writes the glTF itself: one JSON file with an embedded binary buffer
+(positions, triangle indices for the faces, line indices for edges, CBUSH and RBE2, one
+material per colour). glTF 2.0 is a small, documented format; no new dependency.
+
+**Call.** The block writes a job file and starts
+
+```
+<python of the tool> -I -m apb.femview.render_job <job.json>
+```
+
+with `sys.executable`, in the block's work folder, with a time limit (default 120 s).
+
+| File | Content |
+|------|---------|
+| `job.json` (in) | `h5` path, `show`, subcase/mode, scale, colour/hide/edges/constraints options, projection, camera, title (already filled in), image size, output path |
+| `view.png` (out) | the image |
+| `result.json` (out) | used scale factor, frequency, camera after *Fit*, skipped element types, warnings |
+
+The child reads the `.h5` itself (the mesh cache, §3.6, is for the GUI and the dialog; the
+child is short-lived). The job contains only plain values (spec 00 §6.1 rule 3).
+
+**Exit and errors** → block result:
+
+| Child result | Block |
+|--------------|-------|
+| exit 0, `view.png` exists | figure output; `result.json` warnings go to the block log |
+| exit 2 (input error, e.g. grid in another coordinate system, mode not in the file) | block error with the child's message (last line of stderr) |
+| exit 3 (PyVista / VTK not installed) | block error: "The FE view needs the optional part `[fem]`. Install it with: `python -m pip install "analysis-pipeline-builder[fem]"`" |
+| crash (negative code on Linux, e.g. -11; 139 from a shell; `0xC0000005` on Windows) | block error: "The FE view could not be drawn: no usable OpenGL on this computer (exit …). See README: *FE view without a graphics card*." |
+| time limit | block error, the process is ended (as Nastran, spec 09 §3.4) |
+
+stderr of the child is copied into the block log in every case.
+
+**Return value.** The figure output is a `StoredFigure` made from `view.png` (spec 08 §3.3),
+with its width in cm (`width_cm`), so the report places it at the right size like any
+other figure. No matplotlib figure is created.
+
+**Live preview and *Use this view*** go through the same child process. The dialog shows a
+"Drawing…" note while it runs (≈ 1–2 s, most of it starting Python and loading VTK).
+
+### 3.9 Without the optional part `[fem]` (round 8, first proposal)
+
+- The tool starts and works as before; the *FE view* block is always in the block library.
+- Before starting the child, the block checks `importlib.util.find_spec("pyvista")` and,
+  if missing, stops with the exit-3 message above (no child started).
+- The panel shows the same text as a hint at the top, and *Set view…* still opens: the 3D
+  view works (no VTK needed), only the rendered image on the right shows the hint.
+
+### 3.10 Testing (round 8, first proposal)
+
+- Tests that render are marked `@pytest.mark.fem` and **skipped when PyVista is missing**
+  (one skip reason, visible in the `-ra` summary). Reading, camera, glTF and job-file
+  tests need no VTK and always run.
+- **CI**, main workflow, Linux and Windows: the environment gets `[fem]`, then `vtk` is
+  replaced by `vtk-osmesa` (from `https://wheels.vtk.org`) so rendering works without a GPU.
+  One extra job (Linux, Python 3.12) installs **without** `[fem]` and checks: the test suite
+  passes with the FE rendering tests skipped, and running the FE view block gives the exit-3
+  message.
+- No image comparison (the images differ slightly between GPU and software rendering):
+  tests check that the PNG exists, has the requested size, is not one colour, and that
+  options change it (deformed ≠ undeformed, constraints on ≠ off).
+- A crash is tested with a job option that only tests use (`"_test_crash": true`, the
+  child calls `os.abort()`), so the error text is checked on both platforms.
+- The boundary check of spec 00 §6.1 rule 7 covers `apb.femview`.
+
+### 3.11 Installing (README text, round 8, first proposal)
+
+> **FE view (optional).** The *FE view* block draws images of the FE model. It needs
+> PyVista/VTK, about 800 MB, so it is not installed by default:
+>
+> ```
+> python -m pip install ".[fem]"            # from the downloaded folder
+> python -m pip install "analysis-pipeline-builder[fem] @ git+https://github.com/thuswm/potato-pipeline"
+> ```
+>
+> **FE view without a graphics card.** On a virtual machine, remote server or PC without
+> working OpenGL the drawing can fail ("no usable OpenGL"). Replace VTK with its software
+> rendering build (slower, works everywhere):
+>
+> ```
+> python -m pip uninstall -y vtk
+> python -m pip install --extra-index-url https://wheels.vtk.org vtk-osmesa
+> ```
+
 ## 4. Out of scope (first version)
 
 Contours (FV-12, FV-13), several images per block, animation, picking, cutting planes,
@@ -200,6 +293,14 @@ Answered 2026-11-28, after the prototype test on the user's Windows PC:
 6. **Optional extra `[fem]`** (`pip install "analysis-pipeline-builder[fem]"`), since the
    environment grows by about 800 MB. Without it, the FE view block shows an error with the
    command that adds it; the other blocks are not affected.
+
+Open, new in round 8 (2026-11-28, §3.8–3.11):
+
+7. **Time limit** for one image: 120 s by default, as a block parameter? Proposal: a fixed
+   120 s now, a parameter only if large models need it.
+8. **Software rendering for the user:** should the tool switch to `vtk-osmesa` by itself
+   when the plain wheel crashes? Proposal: no, the README command is enough for now (the
+   two builds cannot be installed side by side).
 
 Notes for round 8 from the prototype: glTF uses "Y up", Nastran "Z up" (rotate the
 glTF object by -90° about X in `ui.scene`); export the property colours per element (not
