@@ -79,6 +79,49 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       view…*, install without `[fem]`), changelog, version, tag, push to `main`, GitHub
       release, test branch deleted (by the user).
 
+### Windows test of round 8 (user, on branch `test/round-8`)
+
+Get the branch (*Code > Download ZIP* of `test/round-8`, or `git checkout test/round-8`) into
+a **new** folder, so the environment starts clean.
+
+**A. With `[fem]`** (Python 3.12 or 3.13):
+
+```bat
+python -m venv .venv
+.venv\Scripts\python -m pip install ".[fem]"
+.venv\Scripts\apb gui examples\test_case.apb.json
+```
+
+1. *Run*: all blocks turn green. `examples\output\test_case_report.docx` has the FE model
+   (section 1), two mode shapes "largest effective mass in X / Y" (section 2) and the global
+   deformed shape (section 3), each 16 cm wide and sharp.
+2. Select *Main mode T1*: *Show* buttons (Model / Deformed shape / Mode shape), *Mode*
+   drop-down lists the 10 modes with frequencies and "Largest effective mass in T1 … R3".
+   Choose mode 3 → after about a second the preview shows "Mode 3 - 30.97 Hz".
+3. Click the view buttons (+X, -Z, Iso …): the preview follows.
+4. *Set view…*: the model in 3D on the left; rotate (left drag), pan (right drag), zoom
+   (wheel); *Fit*; *Perspective*. *Use this view* → the image on the right shows the same
+   view. *Close* → the panel says "set with Set view…"; *Run* → the report image has it.
+5. *Colour by* → *Element type*; *Hide properties* → 1 and 2; *Constraints* off: the preview
+   follows each change.
+6. Add an *FE view* from *Figures* to an empty spot, type `fem\global_loads.h5` as file,
+   *Deformed shape*: the line model with masses (dots) and the deformation.
+
+**B. Without `[fem]`** (a second new environment, e.g. `.venv2`):
+
+```bat
+python -m venv .venv2
+.venv2\Scripts\python -m pip install .
+.venv2\Scripts\apb gui examples\test_case.apb.json
+```
+
+7. The tool starts. *Run*: everything except the four FE views and the report turns
+   green; the FE views say "The FE view needs the optional part [fem]. Install it with: …".
+   The FE view panel shows the same note at the top.
+
+Report back what differs, and the size of `.venv` and `.venv2` (folder properties). Then
+delete both.
+
 ## Moved out
 
 - **Data processing tool** → round 9, spec first. Input from the user's notes
