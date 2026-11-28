@@ -1,7 +1,7 @@
 # 14 — FE View Block (images of the FE model)
 
-Status: **reviewed** (round 7, 2026-11-26); §3.8–3.11 added for round 8 (2026-11-28, first
-proposal, to be reviewed). Built in round 8. Decided 2026-11-26: renderer **VTK via PyVista**, an optional extra `[fem]` (changed 2026-11-28 from normal dependency); the first
+Status: **reviewed** (round 7, 2026-11-26); §3.8–3.11 added and reviewed for round 8
+(2026-11-28). Built in round 8. Decided 2026-11-26: renderer **VTK via PyVista**, an optional extra `[fem]` (changed 2026-11-28 from normal dependency); the first
 version shows the **undeformed model with boundary conditions** and **deformed shapes / mode
 shapes** of models with the elements CQUAD4, CBUSH, RBE2 and CONM2, in the basic coordinate
 system; orthographic and perspective projection. Contours come later.
@@ -181,7 +181,7 @@ download) but **about 560 MB installed** for VTK alone (1.1 GB for the whole env
 with PyVista and its dependencies in CI, versus a few hundred MB for the tool today). This
 led to the optional extra (open question 6).
 
-### 3.8 Rendering in a child process (round 8, first proposal)
+### 3.8 Rendering in a child process (round 8)
 
 VTK is only ever loaded in a **child process**, never in the GUI or engine process
 (§3.4, consequence 1). Reading the `.h5` (h5py) and writing the glTF for the browser
@@ -229,7 +229,7 @@ other figure. No matplotlib figure is created.
 **Live preview and *Use this view*** go through the same child process. The dialog shows a
 "Drawing…" note while it runs (≈ 1–2 s, most of it starting Python and loading VTK).
 
-### 3.9 Without the optional part `[fem]` (round 8, first proposal)
+### 3.9 Without the optional part `[fem]` (round 8)
 
 - The tool starts and works as before; the *FE view* block is always in the block library.
 - Before starting the child, the block checks `importlib.util.find_spec("pyvista")` and,
@@ -237,7 +237,7 @@ other figure. No matplotlib figure is created.
 - The panel shows the same text as a hint at the top, and *Set view…* still opens: the 3D
   view works (no VTK needed), only the rendered image on the right shows the hint.
 
-### 3.10 Testing (round 8, first proposal)
+### 3.10 Testing (round 8)
 
 - Tests that render are marked `@pytest.mark.fem` and **skipped when PyVista is missing**
   (one skip reason, visible in the `-ra` summary). Reading, camera, glTF and job-file
@@ -254,7 +254,7 @@ other figure. No matplotlib figure is created.
   child calls `os.abort()`), so the error text is checked on both platforms.
 - The boundary check of spec 00 §6.1 rule 7 covers `apb.femview`.
 
-### 3.11 Installing (README text, round 8, first proposal)
+### 3.11 Installing (README text, round 8)
 
 > **FE view (optional).** The *FE view* block draws images of the FE model. It needs
 > PyVista/VTK, about 800 MB, so it is not installed by default:
@@ -294,13 +294,10 @@ Answered 2026-11-28, after the prototype test on the user's Windows PC:
    environment grows by about 800 MB. Without it, the FE view block shows an error with the
    command that adds it; the other blocks are not affected.
 
-Open, new in round 8 (2026-11-28, §3.8–3.11):
+Answered 2026-11-28 (round 8 step 1):
 
-7. **Time limit** for one image: 120 s by default, as a block parameter? Proposal: a fixed
-   120 s now, a parameter only if large models need it.
-8. **Software rendering for the user:** should the tool switch to `vtk-osmesa` by itself
-   when the plain wheel crashes? Proposal: no, the README command is enough for now (the
-   two builds cannot be installed side by side).
+7. **Time limit:** fixed 120 s per image; a block parameter only if large models need it.
+8. **No automatic switch** to `vtk-osmesa` after a crash; the README command is enough.
 
 Notes for round 8 from the prototype: glTF uses "Y up", Nastran "Z up" (rotate the
 glTF object by -90° about X in `ui.scene`); export the property colours per element (not

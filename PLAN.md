@@ -15,7 +15,8 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
 
 ## A. Groundwork
 
-- [ ] 1. **Spec 14 completed** (status → reviewed): how the child process is called (a job
+- [x] 1. **Spec 14 completed** (reviewed 2026-11-28; time limit fixed 120 s, no automatic
+      switch to `vtk-osmesa`): how the child process is called (a job
       file in, a PNG and a short result file out, exit code → block error text), what the
       block says when `[fem]` is not installed, the test approach (FE tests are skipped
       when PyVista is missing; CI installs `vtk-osmesa`), and the install text for the
