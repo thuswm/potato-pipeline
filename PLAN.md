@@ -62,7 +62,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       as on the canvas, standard views, *Fit*, projection switch, deformed shape shown;
       *Use this view* stores the camera and shows the rendered image next to the 3D view.
       Browser tests: the dialog opens, *Use this view* changes `camera` and the image.
-- [ ] 10. **Performance check** against spec 14 §3.6 with a generated 100 000-element
+- [x] 10. **Performance check** against spec 14 §3.6 with a generated 100 000-element
       shell model (read, render, glTF, dialog opening). Measured times in spec 14; fixes
       only where a target is missed.
 

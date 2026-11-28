@@ -169,6 +169,21 @@ For 100 000 shell elements: reading ≤ 5 s, headless rendering ≤ 10 s, openin
 dialog ≤ 5 s. The block caches the mesh per file (path + modification time) for the
 session, so a second FE view block on the same file does not read it again.
 
+**Measured (round 8 step 10, 2026-11-28,** `tools/femview_perf.py`, developer PC with GPU):
+generated plate with 100 489 CQUAD4 (18.6 MB `.h5`), mode shape.
+
+| Step | Target | Measured |
+|------|--------|----------|
+| Reading (mesh, results list, mode shape) | ≤ 5 s | 0.03 s |
+| Image in the child process (incl. starting Python and VTK) | ≤ 10 s | 0.9–1.0 s |
+| glTF for the 3D view | – | 0.19 s, 5.3 MB |
+| *Set view…* until the model shows in the browser | ≤ 5 s | 1.1 s (image on the right after 2.4 s) |
+
+No fixes needed. Observation: with 100 000 elements the edges cover the faces and the
+model looks dark, in the 3D view and in the image; *Edges* off (Advanced) helps. Switching
+edges off automatically for dense meshes is a possible later improvement. Software
+rendering (`vtk-osmesa`) is slower; the CI times are in §3.4.
+
 ### 3.7 Dependency
 
 `pyvista` (with `vtk`) was first decided as a normal dependency (2026-11-26); after the
