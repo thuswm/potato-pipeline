@@ -242,11 +242,11 @@ other figure. No matplotlib figure is created.
 - Tests that render are marked `@pytest.mark.fem` and **skipped when PyVista is missing**
   (one skip reason, visible in the `-ra` summary). Reading, camera, glTF and job-file
   tests need no VTK and always run.
-- **CI**, main workflow, Linux and Windows: the environment gets `[fem]`, then `vtk` is
-  replaced by `vtk-osmesa` (from `https://wheels.vtk.org`) so rendering works without a GPU.
-  One extra job (Linux, Python 3.12) installs **without** `[fem]` and checks: the test suite
-  passes with the FE rendering tests skipped, and running the FE view block gives the exit-3
-  message.
+- **CI**, main workflow, Linux and Windows: the **Python 3.12** runs get `[fem]`, then
+  `vtk` is replaced by `vtk-osmesa` (from `https://wheels.vtk.org`) so rendering works
+  without a GPU. The **Python 3.13** runs install **without** `[fem]` (`vtk-osmesa` has no
+  3.13 wheels, found 2026-11-28): the test suite passes with the FE rendering tests
+  skipped, and the FE view block gives the exit-3 message.
 - No image comparison (the images differ slightly between GPU and software rendering):
   tests check that the PNG exists, has the requested size, is not one colour, and that
   options change it (deformed ≠ undeformed, constraints on ≠ off).
