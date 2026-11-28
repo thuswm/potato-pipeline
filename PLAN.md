@@ -1,6 +1,6 @@
 # PLAN — round 8 (2026-11-28)
 
-Status: **draft, awaiting approval.** Completed plans are archived in `docs/plans/`.
+Status: **approved 2026-11-28**, in progress. Completed plans are archived in `docs/plans/`.
 
 Release at the end of the round: **0.4.0** (spec 12).
 
