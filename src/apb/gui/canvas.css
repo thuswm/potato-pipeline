@@ -145,6 +145,17 @@
 .apb-lib-block .q-focus-helper { display: none; }
 .apb-lib-block .apb-missing-extra { font-weight: 400; }
 
+/* Several blocks selected (spec 15 §3.1) and the box of Shift+drag */
+.apb-canvas .drawflow .drawflow-node.apb-multi { border: 2px solid #1f6feb; margin: -1px; }
+.apb-canvas { position: relative; }
+.apb-canvas .apb-select-box {
+  position: absolute;
+  z-index: 10;
+  border: 1px dashed #1f6feb;
+  background: rgba(31, 111, 235, 0.08);
+  pointer-events: none;
+}
+
 .apb-canvas .drawflow-node.apb-highlight { box-shadow: 0 0 0 3px #f59e0b; }
 
 /* Run states (GUI-09) */

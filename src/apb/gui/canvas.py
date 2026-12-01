@@ -87,6 +87,10 @@ class NodeCanvas(Element, component="canvas.js", dependencies=["static/drawflow/
         """Mark the blocks that have warnings (a small badge on the block)."""
         self.run_method("set_warnings", block_ids)
 
+    def set_selection(self, block_ids: list[str]) -> None:
+        """Select these blocks on the canvas (spec 15 §3.1), without an event back."""
+        self.run_method("set_selection", block_ids)
+
     def select_node(self, block_id: str | None) -> None:
         """Highlight a block (e.g. when an error in the log is clicked)."""
         self.run_method("select_node", block_id)

@@ -157,6 +157,8 @@ class EditorPage:
         self.client.on_disconnect(lambda: _PAGES.remove(self) if self in _PAGES else None)
         self.runner = RunController(self.state, self._on_run_event)
         self.selected: str | None = None
+        #: The blocks selected together (spec 15 §3.1); empty unless two or more.
+        self.multi: list[str] = []
         #: Issues and warnings of the selected block (``None`` while no panel shows them).
         self.issues: ui.column | None = None
         self._offset = 0
@@ -197,6 +199,9 @@ class EditorPage:
                         self.log = ui.column().classes("w-full gap-0")
         self.canvas.on_event("block_moved", self._on_moved)
         self.canvas.on_event("block_dropped", self._on_dropped)
+        self.canvas.on_event("selection_changed", self._on_selection)
+        self.canvas.on_event("blocks_moved", self._on_blocks_moved)
+        self.canvas.on_event("delete_requested", self._on_delete_requested)
         self.canvas.on_event("block_selected", self._on_selected)
         self.canvas.on_event("block_removed", self._on_removed)
         self.canvas.on_event("connection_created", self._on_connected)
@@ -360,7 +365,12 @@ class EditorPage:
     def _show_panel(self) -> None:
         self.panel.clear()
         self.issues = None
+        known = {b.id for b in self.state.pipeline.blocks}
+        self.multi = [i for i in self.multi if i in known]
         with self.panel:
+            if len(self.multi) > 1:
+                self._multi_panel()
+                return
             if self.selected is None or not any(
                 b.id == self.selected for b in self.state.pipeline.blocks
             ):
@@ -790,6 +800,7 @@ class EditorPage:
     def select_block(self, block_id: str) -> None:
         """Select a block (e.g. from the log) and show its panel and preview."""
         self.selected = block_id
+        self.multi = []
         self.canvas.select_node(block_id)
         self._show_panel()
         self._show_preview()
@@ -1115,11 +1126,76 @@ class EditorPage:
     def _on_selected(self, p: Payload) -> None:
         block_id = p.get("id")
         new = str(block_id) if block_id else None
-        if new == self.selected:
+        if new == self.selected and not self.multi:
             return
         self.selected = new
+        self.multi = []
         self._show_panel()
         self._show_preview()
+
+    def _on_selection(self, p: Payload) -> None:
+        """Ctrl+click, Shift+drag box, Ctrl+A, Esc on the canvas (spec 15 §3.1)."""
+        ids = [str(i) for i in p.get("ids") or []]
+        if len(ids) > 1:
+            self.selected = None
+            self.multi = ids
+        else:
+            self.multi = []
+            self.selected = ids[0] if ids else None
+        self._show_panel()
+        self._show_preview()
+
+    def _on_blocks_moved(self, p: Payload) -> None:
+        for move in p.get("moves") or []:
+            self.state.move_block(str(move["id"]), float(move["x"]), float(move["y"]))
+
+    async def _on_delete_requested(self, p: Payload) -> None:
+        await self.delete_blocks([str(i) for i in p.get("ids") or []])
+
+    async def delete_blocks(self, block_ids: list[str]) -> None:
+        """Delete several blocks and their connectors, after asking (CS-05: no undo)."""
+        known = {b.id for b in self.state.pipeline.blocks}
+        ids = [i for i in block_ids if i in known]
+        if not ids:
+            return
+        if len(ids) > 1 and not await confirm(
+            f"Delete {len(ids)} blocks and their connectors?", ok_label="Delete"
+        ):
+            return
+        for block_id in ids:
+            self.state.remove_block(block_id)
+            self.canvas.remove_node(block_id)
+        self.multi = []
+        self.selected = None
+        self._show_panel()
+        self._show_preview()
+
+    def _multi_panel(self) -> None:
+        """Panel for several selected blocks: their labels, *Delete* (spec 15 §3.1)."""
+        ui.label(f"{len(self.multi)} blocks selected").classes(
+            "font-medium text-slate-700 apb-multi-title"
+        )
+        ui.label(
+            "Drag one of them to move them all. Ctrl+click adds or removes a block, "
+            "Shift+drag on the canvas adds the blocks in a box, Esc clears."
+        ).classes("text-xs text-slate-500")
+        with ui.column().classes("w-full gap-0 mt-1"):
+            for block_id in self.multi:
+
+                def only(b: str = block_id) -> None:
+                    self.canvas.set_selection([b])
+                    self.select_block(b)
+
+                ui.button(self._block_name(block_id), on_click=only).props(
+                    "flat dense no-caps align=left"
+                ).classes("w-full text-sm apb-multi-item")
+        with ui.row().classes("w-full gap-2 mt-2"):
+            ui.button(
+                "Delete",
+                icon="delete",
+                color="negative",
+                on_click=lambda: self.delete_blocks(list(self.multi)),
+            ).props("outline dense")
 
     def _on_removed(self, p: Payload) -> None:
         block_id = str(p["id"])

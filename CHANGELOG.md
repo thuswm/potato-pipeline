@@ -15,6 +15,8 @@ a minor release may break pipeline files; such changes are listed under **Breaki
 - Block library: entries look like small blocks in the colours of their category on the
   canvas; *Expand all* / *Collapse all* buttons; drag a block onto the canvas to place it
   where it is dropped (a click still adds it).
+- Select several blocks: Ctrl+click, Shift+drag a box, Ctrl+A; move them together; Delete
+  removes them after asking. The panel lists the selected blocks.
 
 ### Changed
 - *Figures* and *Checks* blocks have their own header colour (light violet, light teal)

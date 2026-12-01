@@ -46,7 +46,7 @@ Each step starts with its spec change (first proposal, user reviews), then code 
 
 ## C. Structure on the canvas
 
-- [ ] 5. **Spec 15 — canvas structure** (new, proposal for review):
+- [x] 5. **Spec 15 — canvas structure** (reviewed 2026-12-01, all four proposals accepted):
       - **Multi-select** (moved from round 8): Ctrl+click, Shift+drag box, move and delete
         together, "N blocks selected" in the panel.
       - **Right-angled connectors:** a pipeline setting *Connectors: curved / right-angled*;
@@ -66,7 +66,7 @@ Each step starts with its spec change (first proposal, user reviews), then code 
       - Bundles: left out (decided 2026-12-01); revisit after groups are tried.
       - Open question for the user: whether a group can be saved to the library (that is
         the user block library, see *Moved out*).
-- [ ] 6. **Multi-select.** Browser tests.
+- [x] 6. **Multi-select.** Browser tests.
 - [ ] 7. **Right-angled connectors** (drawflow's path function replaced; drag of the
       vertical part). Browser tests; old pipelines open with curved lines.
 - [ ] 8. **Groups:** model (`groups` in the pipeline file, schema version bump with

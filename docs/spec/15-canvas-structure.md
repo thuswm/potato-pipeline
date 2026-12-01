@@ -1,6 +1,6 @@
 # 15 — Canvas Structure: Multi-Select, Right-Angled Connectors, Groups
 
-Status: **proposal (round 9, 2026-12-01)**, for review before coding.
+Status: **reviewed 2026-12-01** (round 9): all four proposals of §5 accepted.
 
 ## 1. Purpose
 
@@ -62,7 +62,7 @@ group); **bundles of connectors are left out** for now (revisit after groups are
 
 - **Setting:** *Pipeline › Variables and settings… › Connectors*: *Curved* / *Right-angled*,
   saved in the pipeline (`settings.connector_style`, `curved` | `right_angled`). Existing
-  pipelines open with *curved*. Open question 1: the default for **new** pipelines.
+  pipelines open with *curved*; **new pipelines are right-angled** (decided 2026-12-01).
 - **Shape (forward, target right of source):** from the output port to the right, a
   vertical part at `x = x_out + bend · (x_in − x_out)`, then right into the input port.
   `bend` is 0 … 1, default 0.5 (half way). Corners are rounded with a 6 px radius, which
@@ -159,7 +159,7 @@ A block belongs to at most one group. Groups never contain groups (CS-26).
   (the source is the inner port). For an inner output that is not used outside yet: inside
   the group, the panel of a block has *Use outside the group…* per output port, which makes
   it a port of the group block (stored as `exposed` in the group, so it stays even before
-  it is connected). Open question 2.
+  it is connected). Decided 2026-12-01.
 
 #### 3.3.6 File format
 
@@ -210,13 +210,11 @@ group (use *Ungroup* and *Group*), draggable parts of backward connectors.
 
 ## 5. Open questions
 
-1. **Default connector style for new pipelines:** right-angled (proposal: it is what the
-   user asked for) or curved as today? Existing pipelines keep curved until changed.
-2. **New outputs of a group (§3.3.5):** is *Use outside the group…* in the block panel
-   fine, or should all output ports of the blocks inside always be ports of the group block
-   (simpler, but a group with many blocks gets many ports)?
-3. **Ports per outside source (§3.3.2):** one port per source port (fewer lines; the label
-   shows "(+2)" when it feeds several blocks inside) — or one port per inside target (more
-   lines, each label exact)?
-4. **Multi-delete confirmation:** ask when more than one block is selected (proposal), or
-   always, or never?
+Answered 2026-12-01 (all as proposed):
+
+1. New pipelines get **right-angled** connectors; existing pipelines keep *curved* until
+   changed.
+2. A new output of a group is made with **Use outside the group…** in the block panel
+   (`exposed`); not every inner output is a port.
+3. **One port per outside source port** (label "(+2)" when it feeds several blocks inside).
+4. Multi-delete **asks when more than one block** is selected.

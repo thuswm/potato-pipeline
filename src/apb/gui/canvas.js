@@ -61,6 +61,10 @@ export default {
     this.byBlock = {}; // block id -> {nid, spec}
     this.byNode = {}; // Drawflow node id (string) -> spec
     this.silent = 0;
+    this.selection = new Set(); // selected block ids (spec 15 §3.1); one block: Drawflow's too
+    // Multi-select runs before Drawflow's own handlers (capture phase on the same element).
+    this.$el.addEventListener("mousedown", (e) => this.onMouseDown(e), true);
+    this.$el.addEventListener("keydown", (e) => this.onKeyDown(e), true);
     if (this.graph) this.load_graph(this.graph);
 
     editor.on("nodeMoved", (nid) => {
@@ -71,13 +75,18 @@ export default {
     });
     editor.on("nodeSelected", (nid) => {
       const spec = this.byNode[String(nid)];
+      this.markSelection(spec ? [spec.id] : []);
       this.$emit("block_selected", { id: spec ? spec.id : null });
     });
-    editor.on("nodeUnselected", () => this.$emit("block_selected", { id: null }));
+    editor.on("nodeUnselected", () => {
+      this.markSelection([]);
+      this.$emit("block_selected", { id: null });
+    });
     editor.on("nodeRemoved", (nid) => {
       const spec = this.byNode[String(nid)];
       delete this.byNode[String(nid)];
       if (spec) delete this.byBlock[spec.id];
+      if (spec) this.selection.delete(spec.id);
       if (!this.silent && spec) this.$emit("block_removed", { id: spec.id });
     });
     editor.on("connectionCreated", (c) => {
@@ -90,6 +99,166 @@ export default {
   },
 
   methods: {
+    // ---- multi-select (spec 15 §3.1) ----------------------------------------------------
+
+    nodeEl(blockId) {
+      const entry = this.byBlock[blockId];
+      return entry ? document.getElementById(`node-${entry.nid}`) : null;
+    },
+
+    blockOf(target) {
+      const el = target instanceof Element ? target.closest(".drawflow-node") : null;
+      const spec = el ? this.byNode[el.id.replace("node-", "")] : null;
+      return spec ? spec.id : null;
+    },
+
+    markSelection(ids) {
+      // Show `ids` as selected. Several: our own mark, Drawflow's single selection is
+      // cleared (so its Delete key and panel do not act on one block only).
+      this.selection = new Set(ids);
+      const multi = this.selection.size > 1;
+      Object.keys(this.byBlock).forEach((id) => {
+        this.nodeEl(id)?.classList.toggle("apb-multi", multi && this.selection.has(id));
+      });
+      const ed = this.editor;
+      if (multi && ed.node_selected) {
+        ed.node_selected.classList.remove("selected");
+        ed.node_selected = null;
+      }
+    },
+
+    emitSelection() {
+      this.$emit("selection_changed", { ids: [...this.selection] });
+    },
+
+    setSelectionFromUser(ids) {
+      const ed = this.editor;
+      if (ed.node_selected && !(ids.length === 1 && this.blockOf(ed.node_selected) === ids[0])) {
+        ed.node_selected.classList.remove("selected");
+        ed.node_selected = null;
+      }
+      if (ids.length === 1) {
+        const el = this.nodeEl(ids[0]);
+        if (el) {
+          el.classList.add("selected");
+          ed.node_selected = el;
+        }
+      }
+      this.markSelection(ids);
+      this.emitSelection();
+    },
+
+    onMouseDown(e) {
+      if (e.button !== 0) return;
+      const blockId = this.blockOf(e.target);
+      const onPort = e.target instanceof Element && e.target.closest(".input, .output");
+      if (blockId && (e.ctrlKey || e.metaKey) && !onPort) {
+        // Ctrl+click: add the block to the selection or take it out (CS-01).
+        e.stopPropagation();
+        e.preventDefault();
+        const ids = new Set(this.selection);
+        if (ids.has(blockId)) ids.delete(blockId);
+        else ids.add(blockId);
+        this.setSelectionFromUser([...ids]);
+        return;
+      }
+      if (blockId && !onPort && this.selection.size > 1 && this.selection.has(blockId)) {
+        e.stopPropagation(); // move all selected blocks (CS-04)
+        e.preventDefault();
+        this.dragSelection(e, blockId);
+        return;
+      }
+      if (!blockId && e.shiftKey && !(e.target instanceof Element && e.target.closest(".connection"))) {
+        e.stopPropagation(); // box select instead of panning (CS-02)
+        e.preventDefault();
+        this.boxSelect(e);
+        return;
+      }
+      if (this.selection.size > 1 && !onPort) this.markSelection([]); // Drawflow takes over
+    },
+
+    dragSelection(e, clickedId) {
+      const ed = this.editor;
+      const nodes = [...this.selection].map((id) => {
+        const entry = this.byBlock[id];
+        const data = entry && ed.drawflow.drawflow[ed.module].data[entry.nid];
+        return entry && data ? { id, nid: entry.nid, el: this.nodeEl(id), data, x0: data.pos_x, y0: data.pos_y } : null;
+      }).filter(Boolean);
+      const start = { x: e.clientX, y: e.clientY };
+      let moved = false;
+      const move = (ev) => {
+        const dx = (ev.clientX - start.x) / ed.zoom;
+        const dy = (ev.clientY - start.y) / ed.zoom;
+        if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+        nodes.forEach((n) => {
+          n.data.pos_x = n.x0 + dx;
+          n.data.pos_y = n.y0 + dy;
+          n.el.style.left = `${n.data.pos_x}px`;
+          n.el.style.top = `${n.data.pos_y}px`;
+          ed.updateConnectionNodes(`node-${n.nid}`);
+        });
+      };
+      const up = () => {
+        document.removeEventListener("mousemove", move);
+        document.removeEventListener("mouseup", up);
+        if (moved) {
+          this.$emit("blocks_moved", {
+            moves: nodes.map((n) => ({ id: n.id, x: n.data.pos_x, y: n.data.pos_y })),
+          });
+        } else {
+          this.setSelectionFromUser([clickedId]); // a plain click selects only this block
+        }
+      };
+      document.addEventListener("mousemove", move);
+      document.addEventListener("mouseup", up);
+    },
+
+    boxSelect(e) {
+      const rect = this.$el.getBoundingClientRect();
+      const box = document.createElement("div");
+      box.className = "apb-select-box";
+      this.$el.appendChild(box);
+      const start = { x: e.clientX, y: e.clientY };
+      const draw = (ev) => {
+        const x0 = Math.min(start.x, ev.clientX), y0 = Math.min(start.y, ev.clientY);
+        box.style.left = `${x0 - rect.left}px`;
+        box.style.top = `${y0 - rect.top}px`;
+        box.style.width = `${Math.abs(ev.clientX - start.x)}px`;
+        box.style.height = `${Math.abs(ev.clientY - start.y)}px`;
+      };
+      const up = (ev) => {
+        document.removeEventListener("mousemove", draw);
+        document.removeEventListener("mouseup", up);
+        box.remove();
+        const x0 = Math.min(start.x, ev.clientX), x1 = Math.max(start.x, ev.clientX);
+        const y0 = Math.min(start.y, ev.clientY), y1 = Math.max(start.y, ev.clientY);
+        const hit = Object.keys(this.byBlock).filter((id) => {
+          const r = this.nodeEl(id)?.getBoundingClientRect();
+          return r && r.right >= x0 && r.left <= x1 && r.bottom >= y0 && r.top <= y1;
+        });
+        const ids = new Set([...this.selection, ...hit]);
+        this.setSelectionFromUser([...ids]);
+      };
+      draw(e);
+      document.addEventListener("mousemove", draw);
+      document.addEventListener("mouseup", up);
+    },
+
+    onKeyDown(e) {
+      const typing = e.target instanceof Element && e.target.closest("input, textarea, [contenteditable]");
+      if (typing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault(); // CS-03
+        this.setSelectionFromUser(Object.keys(this.byBlock));
+      } else if (e.key === "Escape" && this.selection.size > 0) {
+        this.setSelectionFromUser([]);
+      } else if ((e.key === "Delete" || (e.key === "Backspace" && e.metaKey)) && this.selection.size > 1) {
+        e.stopPropagation(); // Python asks first and removes them (CS-05)
+        e.preventDefault();
+        this.$emit("delete_requested", { ids: [...this.selection] });
+      }
+    },
+
     describe(c) {
       const src = this.byNode[String(c.output_id)];
       const dst = this.byNode[String(c.input_id)];
@@ -288,6 +457,23 @@ export default {
       this.quiet(() =>
         this.editor.removeSingleConnection(src.nid, dst.nid, `output_${out + 1}`, `input_${inp + 1}`),
       );
+    },
+
+    set_selection(ids) {
+      // Select these blocks (from the panel), without an event back.
+      const ed = this.editor;
+      if (ed.node_selected) {
+        ed.node_selected.classList.remove("selected");
+        ed.node_selected = null;
+      }
+      if (ids.length === 1) {
+        const el = this.nodeEl(ids[0]);
+        if (el) {
+          el.classList.add("selected");
+          ed.node_selected = el;
+        }
+      }
+      this.markSelection(ids);
     },
 
     select_node(blockId) {
