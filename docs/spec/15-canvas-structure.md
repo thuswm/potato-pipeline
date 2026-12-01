@@ -189,6 +189,19 @@ group is dropped with a note in the log).
   stubs).
 - The engine (`apb.engine`) only gets the new fields in `PipelineModel` and ignores them.
 
+### 3.4.1 Notes from building (2026-12-01)
+
+- A **single block** can be grouped with Ctrl+G (the *Group* button is in the panel of two
+  or more selected blocks).
+- Removing a line that stands for several connectors (into a group input port, or into an
+  output stub inside a group) removes all of them **without asking**: the line shows them
+  as one.
+- In the group view, a connector to an output stub cannot be drawn by hand (use *Use
+  outside the group*); a connector to a group input port is refused with the hint to drop it
+  on the group block.
+- The canvas keeps a map from every drawn port to the real port (`apb.gui.groups.View`);
+  a block added after the view was drawn is looked up in the pipeline.
+
 ### 3.5 Testing
 
 - Engine: a pipeline with groups runs to the same results as without (CS-27); schema 1

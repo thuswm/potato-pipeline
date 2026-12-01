@@ -120,6 +120,35 @@
 .apb-cat-unknown { --apb-cat: var(--apb-cat-unknown); }
 .apb-canvas .apb-node .apb-head { background: var(--apb-cat, #ffffff); }
 
+/* Groups (spec 15 §3.3.2): a "stack of cards"; stubs inside an open group */
+:root { --apb-cat-group: #e2e8f0; }
+.apb-cat-group { --apb-cat: var(--apb-cat-group); }
+.apb-canvas .drawflow .drawflow-node.apb-kind-group {
+  box-shadow: 4px 4px 0 -1px #ffffff, 4px 4px 0 0 #9aa4b2, 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.apb-canvas .drawflow .drawflow-node.apb-kind-group .apb-label::before {
+  content: "\25A6  "; color: #52606d;
+}
+.apb-canvas .drawflow .drawflow-node.apb-kind-stub {
+  width: 200px;
+  background: #f8fafc;
+  border: 1px dashed #9aa4b2;
+  box-shadow: none;
+}
+.apb-canvas .drawflow .drawflow-node.apb-kind-stub .inputs,
+.apb-canvas .drawflow .drawflow-node.apb-kind-stub .outputs { padding-top: 4px; }
+.apb-canvas .apb-stub-label {
+  height: 30px;
+  line-height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-style: italic;
+  color: #3e4c59;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Library entries drawn as small blocks (spec 06 GUI-39) */
 /* The category's content: entries stacked closely, all as wide as the drawer allows. */
 .nicegui-expansion-content:has(> .apb-lib-block) {

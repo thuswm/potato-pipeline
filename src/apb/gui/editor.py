@@ -21,6 +21,7 @@ from apb.engine.graph import collect_variables, prepare
 from apb.engine.model import (
     BlockInstance,
     Connection,
+    Group,
     PipelineModel,
     PortRef,
     load_pipeline,
@@ -29,6 +30,7 @@ from apb.engine.model import (
 from apb.engine.registry import BlockRegistry
 from apb.engine.types import Port, PortType, types_compatible
 from apb.engine.variables import referenced_names, rename_reference
+from apb.gui.groups import View, build_view
 
 PIPELINE_SUFFIX = ".apb.json"
 
@@ -133,6 +135,7 @@ class EditorState:
             raise EditError(
                 f"{path.name} is not a valid pipeline file ({where}: {first['msg']})"
             ) from exc
+        pipeline.groups = [g for g in pipeline.groups if g.blocks]  # empty groups are dropped
         self.pipeline = pipeline
         self.path = path.resolve()
         self.dirty = False
@@ -211,12 +214,144 @@ class EditorState:
         return block
 
     def remove_block(self, block_id: str) -> None:
-        """Remove a block and all its connections."""
+        """Remove a block and all its connections (and from its group; an empty group goes)."""
         self.pipeline.blocks = [b for b in self.pipeline.blocks if b.id != block_id]
         self.pipeline.connections = [
             c for c in self.pipeline.connections if block_id not in (c.source.block, c.target.block)
         ]
+        for group in self.pipeline.groups:
+            if block_id in group.blocks:
+                group.blocks.remove(block_id)
+                group.exposed = [r for r in group.exposed if r.block != block_id]
+        self.pipeline.groups = [g for g in self.pipeline.groups if g.blocks]
         self._changed()
+
+    # ---- groups (spec 15 §3.3) ---------------------------------------------------------------
+
+    def group(self, group_id: str) -> Group:
+        """Return a group by id.
+
+        Raises:
+            KeyError: If there is no such group.
+        """
+        for group in self.pipeline.groups:
+            if group.id == group_id:
+                return group
+        raise KeyError(f"No group with id {group_id!r}")
+
+    def group_of(self, block_id: str) -> Group | None:
+        """Return the group a block is in, if any."""
+        return next((g for g in self.pipeline.groups if block_id in g.blocks), None)
+
+    def make_group(self, block_ids: list[str], name: str = "") -> Group:
+        """Group blocks; the group block goes to the top-left corner of the blocks.
+
+        Args:
+            block_ids: Blocks of the main canvas (none may be in a group: one level, CS-26).
+            name: Name of the group (default: ``Group 1``, ``Group 2`` …).
+
+        Raises:
+            EditError: If no block is given, a block is unknown or already in a group.
+        """
+        ids = list(dict.fromkeys(block_ids))
+        if not ids:
+            raise EditError("Select the blocks to group")
+        known = {b.id: b for b in self.pipeline.blocks}
+        for block_id in ids:
+            if any(g.id == block_id for g in self.pipeline.groups):
+                raise EditError("A group cannot contain a group")
+            if block_id not in known:
+                raise EditError(f"No block with id {block_id!r}")
+            if self.group_of(block_id) is not None:
+                raise EditError("A group cannot contain a group")
+        if not name.strip():
+            taken = {g.name for g in self.pipeline.groups}
+            name = next(f"Group {n}" for n in range(1, len(taken) + 2) if f"Group {n}" not in taken)
+        x = min(known[i].position[0] for i in ids)
+        y = min(known[i].position[1] for i in ids)
+        group = Group(
+            id=self._new_group_id(),
+            name=name.strip(),
+            position=(round(x, 1), round(y, 1)),
+            blocks=ids,
+        )
+        self.pipeline.groups.append(group)
+        self._changed()
+        return group
+
+    def _new_group_id(self) -> str:
+        taken = {g.id for g in self.pipeline.groups} | {b.id for b in self.pipeline.blocks}
+        n = 1
+        while f"g{n}" in taken:
+            n += 1
+        return f"g{n}"
+
+    def ungroup(self, group_id: str) -> list[str]:
+        """Remove a group; its blocks come back on the main canvas where the group was.
+
+        The layout inside is kept: the top-left corner of the blocks goes to the group
+        block's position. Blocks and connectors are not changed otherwise (CS-20).
+
+        Returns:
+            The ids of the blocks that were in the group.
+        """
+        group = self.group(group_id)
+        blocks = [b for b in self.pipeline.blocks if b.id in group.blocks]
+        if blocks:
+            dx = group.position[0] - min(b.position[0] for b in blocks)
+            dy = group.position[1] - min(b.position[1] for b in blocks)
+            for b in blocks:
+                b.position = (round(b.position[0] + dx, 1), round(b.position[1] + dy, 1))
+        self.pipeline.groups.remove(group)
+        self._changed()
+        return [b.id for b in blocks]
+
+    def delete_group(self, group_id: str) -> None:
+        """Delete a group and its blocks (with their connectors)."""
+        for block_id in list(self.group(group_id).blocks):
+            self.remove_block(block_id)
+        self.pipeline.groups = [g for g in self.pipeline.groups if g.id != group_id]
+        self._changed()
+
+    def rename_group(self, group_id: str, name: str) -> None:
+        """Rename a group (empty names are ignored)."""
+        group = self.group(group_id)
+        if name.strip() and name.strip() != group.name:
+            group.name = name.strip()
+            self._changed()
+
+    def move_group(self, group_id: str, x: float, y: float) -> None:
+        """Store a group block's new position on the main canvas."""
+        group = self.group(group_id)
+        if group.position != (x, y):
+            group.position = (round(x, 1), round(y, 1))
+            self._changed()
+
+    def add_to_group(self, block_id: str, group_id: str) -> None:
+        """Put a (new) block into a group, e.g. one added while the group is open."""
+        group = self.group(group_id)
+        if self.group_of(block_id) is None:
+            group.blocks.append(block_id)
+            self._changed()
+
+    def set_exposed(self, group_id: str, ref: PortRef, exposed: bool) -> None:
+        """Make an inside output a port of the group block, or stop (*Use outside…*)."""
+        group = self.group(group_id)
+        has = any(r.block == ref.block and r.port == ref.port for r in group.exposed)
+        if exposed and not has:
+            if ref.block not in group.blocks:
+                raise EditError("The block is not in this group")
+            group.exposed.append(PortRef(block=ref.block, port=ref.port))
+            self._changed()
+        elif not exposed and has:
+            group.exposed = [
+                r for r in group.exposed if not (r.block == ref.block and r.port == ref.port)
+            ]
+            self._changed()
+
+    def view(self, group_id: str | None) -> View:
+        """What the canvas shows: the main canvas (``None``) or inside a group."""
+        return build_view(self, group_id)
 
     def move_block(self, block_id: str, x: float, y: float) -> None:
         """Store a block's new canvas position."""
@@ -346,11 +481,37 @@ class EditorState:
 
     # ---- connections ------------------------------------------------------------------
 
+    def can_connect(self, key: ConnectionKey) -> bool:
+        """Return whether :meth:`connect` would accept the connection (nothing is changed)."""
+        try:
+            self._check_connection(key)
+        except (EditError, KeyError):
+            return False
+        return True
+
     def connect(self, key: ConnectionKey) -> Connection:
         """Add a connection after checking it (GUI-04).
 
         Raises:
             EditError: With the reason, if the connection is not allowed.
+        """
+        src, dst, out_port, in_port = self._check_connection(key)
+        conn = Connection(
+            source=PortRef(block=src.id, port=out_port.name),
+            target=PortRef(block=dst.id, port=in_port.name),
+        )
+        self.pipeline.connections.append(conn)
+        self._changed()
+        return conn
+
+    def _check_connection(
+        self, key: ConnectionKey
+    ) -> tuple[BlockInstance, BlockInstance, Port, Port]:
+        """Check a new connection; return its blocks and ports.
+
+        Raises:
+            EditError: With the reason, if the connection is not allowed.
+            KeyError: If a block does not exist.
         """
         src = self.pipeline.block(key.source_block)
         dst = self.pipeline.block(key.target_block)
@@ -379,13 +540,7 @@ class EditorState:
             )
         if self._creates_cycle(src.id, dst.id):
             raise EditError("This connector would create a loop")
-        conn = Connection(
-            source=PortRef(block=src.id, port=out_port.name),
-            target=PortRef(block=dst.id, port=in_port.name),
-        )
-        self.pipeline.connections.append(conn)
-        self._changed()
-        return conn
+        return src, dst, out_port, in_port
 
     def disconnect(self, key: ConnectionKey) -> None:
         """Remove a connection (no error if it does not exist)."""

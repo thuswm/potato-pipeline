@@ -119,6 +119,33 @@ export default {
     // Multi-select runs before Drawflow's own handlers (capture phase on the same element).
     this.$el.addEventListener("mousedown", (e) => this.onMouseDown(e), true);
     this.$el.addEventListener("mousemove", (e) => this.onHoverConnector(e));
+    // Groups (spec 15 §3.3): double-click opens one; no right-click delete on groups and
+    // stubs; a connector dropped on a group block's body asks for the port inside.
+    this.$el.addEventListener("dblclick", (e) => {
+      const id = this.blockOf(e.target);
+      if (id && this.kindOf(id) === "group") this.$emit("group_open", { id });
+    });
+    this.$el.addEventListener("contextmenu", (e) => {
+      const id = this.blockOf(e.target);
+      if (id && this.kindOf(id) !== "block") {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }, true);
+    this.$el.addEventListener("mouseup", (e) => {
+      const ed = this.editor;
+      if (!ed.connection || !ed.ele_selected) return;
+      const id = this.blockOf(e.target);
+      if (!id || this.kindOf(id) !== "group") return;
+      if (e.target instanceof Element && e.target.closest(".input")) return;
+      const from = ed.ele_selected.closest(".drawflow-node");
+      const spec = from ? this.byNode[from.id.replace("node-", "")] : null;
+      const cls = [...ed.ele_selected.classList].find((c) => c.startsWith("output_"));
+      if (!spec || !cls) return;
+      this.$emit("dropped_on_group", {
+        group: id, source_block: spec.id, source_port: spec.outputs[portIndex(cls)].name,
+      });
+    }, true);
     this.$el.addEventListener("keydown", (e) => this.onKeyDown(e), true);
     if (this.graph) this.load_graph(this.graph);
 
@@ -159,6 +186,15 @@ export default {
     nodeEl(blockId) {
       const entry = this.byBlock[blockId];
       return entry ? document.getElementById(`node-${entry.nid}`) : null;
+    },
+
+    kindOf(blockId) {
+      const entry = this.byBlock[blockId];
+      return entry ? entry.spec.kind || "block" : null;
+    },
+
+    selectable(blockId) {
+      return this.kindOf(blockId) !== "stub";
     },
 
     blockOf(target) {
@@ -291,7 +327,7 @@ export default {
       }
       const blockId = this.blockOf(e.target);
       const onPort = e.target instanceof Element && e.target.closest(".input, .output");
-      if (blockId && (e.ctrlKey || e.metaKey) && !onPort) {
+      if (blockId && (e.ctrlKey || e.metaKey) && !onPort && this.selectable(blockId)) {
         // Ctrl+click: add the block to the selection or take it out (CS-01).
         e.stopPropagation();
         e.preventDefault();
@@ -371,7 +407,7 @@ export default {
         box.remove();
         const x0 = Math.min(start.x, ev.clientX), x1 = Math.max(start.x, ev.clientX);
         const y0 = Math.min(start.y, ev.clientY), y1 = Math.max(start.y, ev.clientY);
-        const hit = Object.keys(this.byBlock).filter((id) => {
+        const hit = Object.keys(this.byBlock).filter((id) => this.selectable(id)).filter((id) => {
           const r = this.nodeEl(id)?.getBoundingClientRect();
           return r && r.right >= x0 && r.left <= x1 && r.bottom >= y0 && r.top <= y1;
         });
@@ -386,11 +422,24 @@ export default {
     onKeyDown(e) {
       const typing = e.target instanceof Element && e.target.closest("input, textarea, [contenteditable]");
       if (typing) return;
+      const single = this.editor.node_selected ? this.blockOf(this.editor.node_selected) : null;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
         e.preventDefault(); // CS-03
-        this.setSelectionFromUser(Object.keys(this.byBlock));
+        this.setSelectionFromUser(Object.keys(this.byBlock).filter((id) => this.selectable(id)));
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
+        e.preventDefault(); // Group the selection (spec 15 §3.3.3)
+        const ids = this.selection.size ? [...this.selection] : single ? [single] : [];
+        this.$emit("group_requested", { ids });
       } else if (e.key === "Escape" && this.selection.size > 0) {
         this.setSelectionFromUser([]);
+      } else if ((e.key === "Escape" || e.key === "Backspace") && this.view && !e.metaKey) {
+        e.preventDefault(); // back to the main canvas (spec 15 §3.3.4)
+        this.$emit("group_leave", {});
+      } else if ((e.key === "Delete" || (e.key === "Backspace" && e.metaKey)) && single
+                 && this.kindOf(single) !== "block") {
+        e.stopPropagation(); // a group asks what to delete; a stub is not deleted
+        e.preventDefault();
+        this.$emit("delete_requested", { ids: [single] });
       } else if ((e.key === "Delete" || (e.key === "Backspace" && e.metaKey)) && this.selection.size > 1) {
         e.stopPropagation(); // Python asks first and removes them (CS-05)
         e.preventDefault();
@@ -410,6 +459,10 @@ export default {
     },
 
     nodeHtml(spec) {
+      if (spec.kind === "stub") {
+        // A stub inside an open group: the outside end of a group port (spec 15 §3.3.4).
+        return `<div class="apb-stub-label" title="${esc(spec.label)}">${esc(spec.label)}</div>`;
+      }
       const rows = (ports, cls) =>
         ports.map((p) => `<div class="${cls}" title="${esc(p.type)}">${esc(p.label)}</div>`).join("");
       const sub = `<div class="apb-sub">${esc(spec.type_title)}</div>`;
@@ -447,7 +500,7 @@ export default {
     addQuiet(spec) {
       const nid = this.editor.addNode(
         spec.id, spec.inputs.length, spec.outputs.length, spec.x, spec.y,
-        `apb-node apb-cat-${spec.category}`, {}, this.nodeHtml(spec),
+        `apb-node apb-cat-${spec.category} apb-kind-${spec.kind || "block"}`, {}, this.nodeHtml(spec),
       );
       this.byBlock[spec.id] = { nid: String(nid), spec };
       this.byNode[String(nid)] = spec;
@@ -475,8 +528,12 @@ export default {
       this.refresh_connections();
     },
 
-    load_graph(graph) {
+    load_graph(graph, view = null) {
+      // `view`: null = fit the pipeline into the window, "keep" = keep zoom and panning,
+      // {x, y, zoom} = restore a saved view (the main canvas after leaving a group).
       this.connectorStyle = graph.connector_style || "curved";
+      this.view = graph.view || null; // the open group, if any
+      this.selection = new Set();
       this.quiet(() => {
         this.editor.clear();
         this.byBlock = {};
@@ -488,8 +545,24 @@ export default {
       // the browser has laid out the page, then fit the pipeline into the window.
       requestAnimationFrame(() => setTimeout(() => {
         this.refresh_connections();
-        this.fit_view();
+        if (view === "keep") return;
+        if (view && typeof view === "object") this.set_view(view);
+        else this.fit_view();
       }, 60));
+    },
+
+    get_view() {
+      const ed = this.editor;
+      return { x: ed.canvas_x, y: ed.canvas_y, zoom: ed.zoom };
+    },
+
+    set_view(view) {
+      const ed = this.editor;
+      ed.canvas_x = view.x;
+      ed.canvas_y = view.y;
+      ed.zoom = view.zoom;
+      ed.zoom_last_value = view.zoom;
+      this.applyTransform();
     },
 
     refresh_connections() {

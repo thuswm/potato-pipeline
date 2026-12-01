@@ -51,9 +51,20 @@ class NodeCanvas(Element, component="canvas.js", dependencies=["static/drawflow/
 
         self.on(name, call)
 
-    def load_graph(self, graph: Payload) -> None:
-        """Replace the whole canvas content."""
-        self.run_method("load_graph", graph)
+    def load_graph(self, graph: Payload, view: str | dict[str, float] | None = None) -> None:
+        """Replace the whole canvas content.
+
+        Args:
+            graph: What to draw.
+            view: ``None``: fit into the window; ``"keep"``: keep zoom and panning; a dict
+                from :meth:`get_view`: restore that view.
+        """
+        self.run_method("load_graph", graph, view)
+
+    async def get_view(self) -> dict[str, float] | None:
+        """Return the zoom and panning (to restore them later), if the browser answers."""
+        result = await self.run_method("get_view")
+        return result if isinstance(result, dict) else None
 
     def add_node(self, spec: Payload) -> None:
         """Add a block."""

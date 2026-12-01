@@ -69,7 +69,7 @@ Each step starts with its spec change (first proposal, user reviews), then code 
 - [x] 6. **Multi-select.** Browser tests.
 - [x] 7. **Right-angled connectors** (drawflow's path function replaced; drag of the
       vertical part). Browser tests; old pipelines open with curved lines.
-- [ ] 8. **Groups:** model (`groups` in the pipeline file, schema version bump with
+- [x] 8. **Groups:** model (`groups` in the pipeline file, schema version bump with
       reading of older files), *Group* from the selection, group block with border ports,
       open / path bar / back, rename, *Ungroup*; run states shown on the group block (worst
       state of its blocks). Engine tests (a grouped pipeline runs exactly as the flat one),

@@ -45,6 +45,7 @@ from apb.gui.femview_panel import FemViewPanel
 from apb.gui.filedialog import FileDialog, confirm
 from apb.gui.forms import ParamForm, short_path
 from apb.gui.graph_panel import GraphPanel
+from apb.gui.groups import SEP, View, real_connections
 from apb.gui.nastran_panel import PEEK_ROWS, Hdf5ResultsPanel
 from apb.gui.preview import open_with_system, show_result, show_value, stored_time
 from apb.gui.python_panel import PythonPanel
@@ -54,6 +55,19 @@ from apb.gui.user_settings import UserSettingsDialog
 from apb.units import Quantity, UnitSystem
 
 LIVE_PREVIEW_DELAY_S = 0.5
+
+#: Order of run states for a group block: the worst state of its blocks is shown (CS-25).
+_STATE_RANK = {"error": 5, "running": 4, "stale": 3, "idle": 2, "done": 1, "skipped": 0}
+
+
+def worst_state(states: list[str]) -> str:
+    """The state a group block shows for the states of its blocks (spec 15 §3.3.2)."""
+    if not states:
+        return "idle"
+    if all(s == "skipped" for s in states):
+        return "skipped"
+    return max((s for s in states if s != "skipped"), key=lambda s: _STATE_RANK.get(s, 2))
+
 
 #: The missing-[fem] notice was shown in this session (spec 14 §3.12).
 _FEM_NOTICE_SHOWN = False
@@ -159,6 +173,15 @@ class EditorPage:
         self.selected: str | None = None
         #: The blocks selected together (spec 15 §3.1); empty unless two or more.
         self.multi: list[str] = []
+        #: The selected group block (spec 15 §3.3), on the main canvas.
+        self.selected_group: str | None = None
+        #: The open group (``None``: the main canvas) and what the canvas shows.
+        self.view: str | None = None
+        self._view: View = self.state.view(None)
+        #: Zoom and panning of the main canvas while a group is open.
+        self._main_view: dict[str, float] | None = None
+        #: Last shown state per block (to work out the state of group blocks).
+        self._shown_states: dict[str, str] = {}
         #: Issues and warnings of the selected block (``None`` while no panel shows them).
         self.issues: ui.column | None = None
         self._offset = 0
@@ -180,8 +203,14 @@ class EditorPage:
             ui.element("div").classes("apb-main w-full"),
             ui.splitter(horizontal=True, value=66).classes("w-full h-full") as split,
         ):
-            with split.before:
-                self.canvas = NodeCanvas(self.state.graph_spec())
+            with split.before, ui.element("div").classes("relative w-full h-full"):
+                self.pathbar = ui.row().classes(
+                    "absolute top-2 left-2 z-10 items-center gap-1 bg-white/95 rounded "
+                    "shadow px-2 py-0.5 text-sm apb-pathbar"
+                )
+                self.pathbar.set_visibility(False)
+                self._view = self.state.view(None)
+                self.canvas = NodeCanvas(self._view.spec)
             with split.after, ui.row().classes("w-full h-full no-wrap gap-0"):
                 with ui.column().classes("w-3/5 h-full p-2 gap-1 border-r overflow-auto"):
                     self.preview_title = ui.label("Preview").classes(
@@ -202,6 +231,10 @@ class EditorPage:
         self.canvas.on_event("selection_changed", self._on_selection)
         self.canvas.on_event("blocks_moved", self._on_blocks_moved)
         self.canvas.on_event("connection_bent", self._on_bent)
+        self.canvas.on_event("group_requested", self._on_group_requested)
+        self.canvas.on_event("group_open", lambda p: self.open_group(str(p.get("id", ""))))
+        self.canvas.on_event("group_leave", lambda _p: self.leave_group())
+        self.canvas.on_event("dropped_on_group", self._on_dropped_on_group)
         self.canvas.on_event("delete_requested", self._on_delete_requested)
         self.canvas.on_event("block_selected", self._on_selected)
         self.canvas.on_event("block_removed", self._on_removed)
@@ -366,11 +399,20 @@ class EditorPage:
     def _show_panel(self) -> None:
         self.panel.clear()
         self.issues = None
-        known = {b.id for b in self.state.pipeline.blocks}
+        known = {b.id for b in self.state.pipeline.blocks} | {
+            g.id for g in self.state.pipeline.groups
+        }
         self.multi = [i for i in self.multi if i in known]
+        if self.selected_group and not any(
+            g.id == self.selected_group for g in self.state.pipeline.groups
+        ):
+            self.selected_group = None
         with self.panel:
             if len(self.multi) > 1:
                 self._multi_panel()
+                return
+            if self.selected_group is not None:
+                self._group_panel(self.selected_group)
                 return
             if self.selected is None or not any(
                 b.id == self.selected for b in self.state.pipeline.blocks
@@ -398,6 +440,7 @@ class EditorPage:
             self._render_stored()
             self.issues = ui.column().classes("w-full gap-0")
             self._show_issues()
+            self._outside_section(block.id)
             ui.label("Settings").classes("apb-section-title mt-1")
             if cls is Hdf5Results:  # own panel with the result browser (spec 02 §3.7)
                 Hdf5ResultsPanel(
@@ -633,8 +676,7 @@ class EditorPage:
         """Rename a constant with its connectors and ``${name}`` references (CON-10)."""
         changes = self.state.rename_constant(block_id, old, new)
         self.runner.mark_edited(block_id)
-        block = self.state.pipeline.block(block_id)
-        self.canvas.replace_node(self.state.node_spec(block), self.state.connections_of(block_id))
+        self._redraw_block(block_id)
         self._log(
             f"Renamed constant {old} to {new}" + (": " + "; ".join(changes) if changes else "")
         )
@@ -713,9 +755,7 @@ class EditorPage:
         removed = self.state.set_param(block_id, name, value)
         self.runner.mark_edited(block_id)
         if self.state.ports(block) != ports_before:
-            self.canvas.replace_node(
-                self.state.node_spec(block), self.state.connections_of(block_id)
-            )
+            self._redraw_block(block_id)
             if removed:
                 ui.notify(
                     f"{len(removed)} connector(s) removed: their ports changed", type="warning"
@@ -742,10 +782,29 @@ class EditorPage:
         if self._states_dirty and not self.runner.running:
             self._states_dirty = False
             states = self.runner.display_states()
-            self.canvas.set_states(states)
-            self.canvas.set_warnings(self.runner.warning_blocks(states))
+            self._push_states(states)
+            self._push_warnings(self.runner.warning_blocks(states))
             if self.selected is not None and self.issues is not None:
                 self._show_issues()
+
+    def _push_states(self, changes: dict[str, str]) -> None:
+        """Show block states; on the main canvas also the state of group blocks (CS-25)."""
+        self._shown_states.update(changes)
+        shown = dict(changes)
+        if self.view is None:
+            for group in self.state.pipeline.groups:
+                if any(b in changes for b in group.blocks):
+                    shown[group.id] = worst_state(
+                        [self._shown_states.get(b, "idle") for b in group.blocks]
+                    )
+        self.canvas.set_states(shown)
+
+    def _push_warnings(self, block_ids: list[str]) -> None:
+        """Warning marks; a group block gets one if a block inside has one."""
+        marked = set(block_ids)
+        if self.view is None:
+            marked |= {g.id for g in self.state.pipeline.groups if marked & set(g.blocks)}
+        self.canvas.set_warnings(sorted(marked))
 
     def _log(self, text: str, level: str = "info", block_id: str | None = None) -> None:
         colours = {
@@ -773,12 +832,13 @@ class EditorPage:
         try:
             block = self.state.pipeline.block(block_id)
         except KeyError:
-            return block_id
+            group = next((g for g in self.state.pipeline.groups if g.id == block_id), None)
+            return f"{group.name} (group)" if group else block_id
         return block.label or block_id
 
     def _on_run_event(self, event: RunEvent) -> None:
         if event.block_id and event.kind in EVENT_STATES:
-            self.canvas.set_states({event.block_id: str(EVENT_STATES[event.kind])})
+            self._push_states({event.block_id: str(EVENT_STATES[event.kind])})
         name = self._block_name(event.block_id)
         match event.kind:
             case EventKind.RUN_STARTED:
@@ -800,7 +860,15 @@ class EditorPage:
 
     def select_block(self, block_id: str) -> None:
         """Select a block (e.g. from the log) and show its panel and preview."""
+        group = self.state.group_of(block_id)
+        wanted = group.id if group else None
+        if wanted != self.view:  # e.g. an error of a block inside a closed group (spec 15)
+            self.view = wanted
+            self._main_view = None
+            self._reload_canvas()
+            self._update_pathbar()
         self.selected = block_id
+        self.selected_group = None
         self.multi = []
         self.canvas.select_node(block_id)
         self._show_panel()
@@ -1115,34 +1183,68 @@ class EditorPage:
 
     # ---- canvas events --------------------------------------------------------------------
 
-    def _reload_canvas(self) -> None:
-        graph = self.state.graph_spec()
+    def _reload_canvas(self, view: str | dict[str, float] | None = None) -> None:
+        """Draw the open view again (``view``: None = fit, "keep", or a saved view)."""
+        if self.view is not None and not any(g.id == self.view for g in self.state.pipeline.groups):
+            self.view = None  # the group went (its last block was deleted)
+            self._update_pathbar()
+        self._view = self.state.view(self.view)
+        graph = self._view.spec
         self.canvas.props["graph"] = graph  # also correct after a browser reconnect
-        self.canvas.load_graph(graph)
+        self.canvas.load_graph(graph, view)
         self._states_dirty = True
 
+    def _redraw_block(self, block_id: str) -> None:
+        """Redraw a block whose ports or label changed (with groups: the whole view)."""
+        if self.view is None and not self.state.pipeline.groups:
+            block = self.state.pipeline.block(block_id)
+            self.canvas.replace_node(
+                self.state.node_spec(block), self.state.connections_of(block_id)
+            )
+        else:
+            self._reload_canvas("keep")
+
+    def _kind(self, node_id: str) -> str:
+        """``block``, ``group`` or ``stub``: what a canvas node is."""
+        if any(g.id == node_id for g in self.state.pipeline.groups):
+            return "group"
+        if any(b.id == node_id for b in self.state.pipeline.blocks):
+            return "block"
+        return "stub"
+
+    def _move(self, node_id: str, x: float, y: float) -> None:
+        kind = self._kind(node_id)
+        if kind == "group":
+            self.state.move_group(node_id, x, y)
+        elif kind == "block":
+            self.state.move_block(node_id, x, y)
+
     def _on_moved(self, p: Payload) -> None:
-        self.state.move_block(str(p["id"]), float(p["x"]), float(p["y"]))
+        self._move(str(p["id"]), float(p["x"]), float(p["y"]))
 
     def _on_selected(self, p: Payload) -> None:
         block_id = p.get("id")
         new = str(block_id) if block_id else None
-        if new == self.selected and not self.multi:
+        if new == self.selected and not self.multi and new is not None:
             return
-        self.selected = new
         self.multi = []
+        self.selected = new if new and self._kind(new) == "block" else None
+        self.selected_group = new if new and self._kind(new) == "group" else None
         self._show_panel()
         self._show_preview()
 
     def _on_selection(self, p: Payload) -> None:
         """Ctrl+click, Shift+drag box, Ctrl+A, Esc on the canvas (spec 15 §3.1)."""
-        ids = [str(i) for i in p.get("ids") or []]
+        ids = [str(i) for i in p.get("ids") or [] if self._kind(str(i)) != "stub"]
+        self.selected_group = None
         if len(ids) > 1:
             self.selected = None
             self.multi = ids
         else:
             self.multi = []
-            self.selected = ids[0] if ids else None
+            one = ids[0] if ids else None
+            self.selected = one if one and self._kind(one) == "block" else None
+            self.selected_group = one if one and self._kind(one) == "group" else None
         self._show_panel()
         self._show_preview()
 
@@ -1161,28 +1263,300 @@ class EditorPage:
 
     def _on_blocks_moved(self, p: Payload) -> None:
         for move in p.get("moves") or []:
-            self.state.move_block(str(move["id"]), float(move["x"]), float(move["y"]))
+            self._move(str(move["id"]), float(move["x"]), float(move["y"]))
 
     async def _on_delete_requested(self, p: Payload) -> None:
         await self.delete_blocks([str(i) for i in p.get("ids") or []])
 
     async def delete_blocks(self, block_ids: list[str]) -> None:
         """Delete several blocks and their connectors, after asking (CS-05: no undo)."""
-        known = {b.id for b in self.state.pipeline.blocks}
-        ids = [i for i in block_ids if i in known]
-        if not ids:
+        kinds = {i: self._kind(i) for i in block_ids}
+        ids = [i for i, k in kinds.items() if k == "block"]
+        groups = [i for i, k in kinds.items() if k == "group"]
+        if groups and not ids and len(groups) == 1:
+            await self.delete_group(groups[0])
             return
-        if len(ids) > 1 and not await confirm(
-            f"Delete {len(ids)} blocks and their connectors?", ok_label="Delete"
-        ):
+        if not ids and not groups:
+            return
+        n = len(ids) + len(groups)
+        what = (
+            f"{len(ids)} blocks"
+            if not groups
+            else f"{len(ids) + sum(len(self.state.group(g).blocks) for g in groups)} blocks "
+            f"({len(groups)} group{'s' if len(groups) > 1 else ''} with their blocks)"
+        )
+        if n > 1 and not await confirm(f"Delete {what} and their connectors?", ok_label="Delete"):
             return
         for block_id in ids:
             self.state.remove_block(block_id)
             self.canvas.remove_node(block_id)
+        for group_id in groups:
+            self.state.delete_group(group_id)
+        if groups or self.view is not None:
+            self._reload_canvas("keep")
         self.multi = []
+        self.selected_group = None
         self.selected = None
         self._show_panel()
         self._show_preview()
+
+    # ---- groups (spec 15 §3.3) ----------------------------------------------------------------
+
+    async def _on_group_requested(self, p: Payload) -> None:
+        await self.group_blocks([str(i) for i in p.get("ids") or []])
+
+    async def group_blocks(self, block_ids: list[str]) -> None:
+        """*Group* / Ctrl+G: ask for a name and make a group of the blocks (spec 15 §3.3.3)."""
+        if self.view is not None:
+            ui.notify("A group cannot contain a group.", type="warning", position="top")
+            return
+        ids = [i for i in block_ids if self._kind(i) != "stub"]
+        if not ids:
+            ui.notify("Select the blocks to group first.", type="info", position="top")
+            return
+        if any(self._kind(i) == "group" for i in ids):
+            ui.notify("A group cannot contain a group.", type="warning", position="top")
+            return
+        taken = {g.name for g in self.state.pipeline.groups}
+        default = next(f"Group {n}" for n in range(1, len(taken) + 2) if f"Group {n}" not in taken)
+        with ui.dialog() as dialog, ui.card().classes("w-[26rem] max-w-full"):
+            ui.label(f"Group {len(ids)} block{'s' if len(ids) > 1 else ''}").classes(
+                "text-base font-medium"
+            )
+            name = ui.input("Name of the group", value=default).props("dense outlined autofocus")
+            name.classes("w-full apb-group-name")
+            name.on("keydown.enter", lambda: dialog.submit(True))
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
+                ui.button("Group", on_click=lambda: dialog.submit(True))
+        ok = await dialog
+        dialog.delete()
+        if not ok:
+            return
+        try:
+            group = self.state.make_group(ids, str(name.value or ""))
+        except EditError as exc:
+            ui.notify(str(exc), type="warning", position="top")
+            return
+        self.multi = []
+        self.selected = None
+        self.selected_group = group.id
+        self._reload_canvas("keep")
+        self._show_panel()
+        self._show_preview()
+
+    async def open_group(self, group_id: str) -> None:
+        """Show the inside of a group (double-click, *Open*; spec 15 §3.3.4)."""
+        if not any(g.id == group_id for g in self.state.pipeline.groups):
+            return
+        if self.view is None:
+            self._main_view = await self.canvas.get_view()
+        self.view = group_id
+        self.selected = None
+        self.selected_group = None
+        self.multi = []
+        self._reload_canvas()
+        self._update_pathbar()
+        self._show_panel()
+        self._show_preview()
+
+    def leave_group(self) -> None:
+        """Back to the main canvas, with its zoom and panning; the group is selected."""
+        if self.view is None:
+            return
+        group_id = self.view
+        self.view = None
+        self.selected = None
+        self.multi = []
+        self.selected_group = group_id if self._kind(group_id) == "group" else None
+        self._reload_canvas(self._main_view or None)
+        self._update_pathbar()
+        if self.selected_group:
+            self.canvas.set_selection([self.selected_group])
+        self._show_panel()
+        self._show_preview()
+
+    def _update_pathbar(self) -> None:
+        """The path bar above the canvas (*Pipeline > Name*) while a group is open."""
+        self.pathbar.clear()
+        if self.view is None or self._kind(self.view) != "group":
+            self.pathbar.set_visibility(False)
+            return
+        with self.pathbar:
+            ui.button("Pipeline", icon="arrow_back", on_click=self.leave_group).props(
+                "flat dense no-caps size=sm"
+            ).classes("apb-pathbar-back").tooltip("Back to the whole pipeline (Esc)")
+            ui.label(SEP.strip()).classes("text-slate-400")
+            ui.label(self.state.group(self.view).name).classes("font-medium apb-pathbar-name")
+        self.pathbar.set_visibility(True)
+
+    async def delete_group(self, group_id: str) -> None:
+        """Delete a group block: with its blocks, or ungroup only (spec 15 §3.3.3)."""
+        group = self.state.group(group_id)
+        n = len(group.blocks)
+        with ui.dialog() as dialog, ui.card().classes("apb-delete-group"):
+            ui.label(f"Delete the group '{group.name}'?")
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Cancel", on_click=lambda: dialog.submit("")).props("flat")
+                ui.button("Ungroup only", on_click=lambda: dialog.submit("ungroup")).props("flat")
+                ui.button(
+                    f"Delete the group and its {n} block{'s' if n != 1 else ''}",
+                    color="negative",
+                    on_click=lambda: dialog.submit("delete"),
+                )
+        choice = await dialog
+        dialog.delete()
+        if choice == "ungroup":
+            self.ungroup(group_id)
+        elif choice == "delete":
+            for block_id in group.blocks:
+                self.runner.mark_edited(block_id)
+            self.state.delete_group(group_id)
+            self.selected_group = None
+            self._reload_canvas("keep")
+            self._show_panel()
+            self._show_preview()
+
+    def ungroup(self, group_id: str) -> None:
+        """*Ungroup*: the blocks come back where the group block was."""
+        ids = self.state.ungroup(group_id)
+        self.selected_group = None
+        self._reload_canvas("keep")
+        self.multi = ids if len(ids) > 1 else []
+        self.selected = ids[0] if len(ids) == 1 else None
+        self.canvas.set_selection(ids)
+        self._show_panel()
+        self._show_preview()
+
+    def _group_panel(self, group_id: str) -> None:
+        """Panel of a selected group block: name, blocks, ports, Open / Ungroup / Delete."""
+        from apb.gui.groups import group_ports
+
+        group = self.state.group(group_id)
+        with ui.row().classes("w-full items-center no-wrap gap-0"):
+            name = (
+                ui.input(value=group.name)
+                .props(
+                    'dense borderless aria-label="Group name" '
+                    "input-class='text-base font-medium text-slate-800'"
+                )
+                .classes("grow apb-group-label")
+            )
+
+            def rename() -> None:
+                self.state.rename_group(group_id, str(name.value or ""))
+                self._reload_canvas("keep")
+                self.canvas.set_selection([group_id])
+
+            name.on("blur", rename)
+            name.on("keydown.enter", rename)
+        ui.label(f"Group · {len(group.blocks)} blocks").classes("text-xs text-slate-500")
+        with ui.row().classes("w-full gap-2 mt-1"):
+            ui.button("Open", icon="login", on_click=lambda: self.open_group(group_id)).props(
+                "outline dense"
+            ).classes("apb-group-open").tooltip("Show the blocks inside (double-click)")
+            ui.button(
+                "Ungroup", icon="layers_clear", on_click=lambda: self.ungroup(group_id)
+            ).props("outline dense").classes("apb-ungroup")
+            ui.button(
+                "Delete",
+                icon="delete",
+                color="negative",
+                on_click=lambda: self.delete_group(group_id),
+            ).props("outline dense")
+        ui.label("Blocks").classes("apb-section-title mt-2")
+        with ui.column().classes("w-full gap-0"):
+            for block_id in group.blocks:
+
+                async def show(b: str = block_id) -> None:
+                    await self.open_group(group_id)
+                    self.canvas.set_selection([b])
+                    self.select_block(b)
+
+                ui.button(self._block_name(block_id), on_click=show).props(
+                    "flat dense no-caps align=left"
+                ).classes("w-full text-sm apb-group-member")
+        ins, outs = group_ports(self.state, group)
+        for title, ports in (("Inputs", ins), ("Outputs", outs)):
+            if ports:
+                ui.label(title).classes("apb-section-title mt-2")
+                for port in ports:
+                    ui.label(port.label).classes("text-sm text-slate-700")
+
+    def _outside_section(self, block_id: str) -> None:
+        """In an open group: *Use outside the group* per output port (spec 15 §3.3.5)."""
+        from apb.engine.model import PortRef
+        from apb.gui.groups import group_ports
+
+        if self.view is None:
+            return
+        group = self.state.group(self.view)
+        block = self.state.pipeline.block(block_id)
+        outputs = self.state.ports(block)[1]
+        if not outputs:
+            return
+        _, ports = group_ports(self.state, group)
+        used = {p.source.port for p in ports if p.source.block == block_id and p.outer}
+        exposed = {r.port for r in group.exposed if r.block == block_id}
+        ui.label("Outside the group").classes("apb-section-title mt-2")
+        for port in outputs:
+            if port.name in used:
+                ui.label(f"{port.display_name}: used outside the group").classes(
+                    "text-xs text-slate-500"
+                )
+                continue
+
+            def toggle(e: Any, name: str = port.name) -> None:
+                self.state.set_exposed(group.id, PortRef(block=block_id, port=name), bool(e.value))
+                self._reload_canvas("keep")
+
+            ui.checkbox(
+                f"Use {port.display_name} outside the group",
+                value=port.name in exposed,
+                on_change=toggle,
+            ).props("dense").classes("text-sm apb-use-outside")
+
+    async def _on_dropped_on_group(self, p: Payload) -> None:
+        """A connector dropped on a group block: choose the port inside (spec 15 §3.3.5)."""
+        group_id = str(p.get("group", ""))
+        src = self._view.endpoint(str(p.get("source_block")), str(p.get("source_port")))
+        if src is None or src.kind not in ("block", "group_out") or self._kind(group_id) != "group":
+            return
+        group = self.state.group(group_id)
+        candidates: list[tuple[ConnectionKey, str]] = []
+        for block in self.state.pipeline.blocks:
+            if block.id not in group.blocks:
+                continue
+            for port in self.state.ports(block)[0]:
+                key = ConnectionKey(src.port.block, src.port.port, block.id, port.name)
+                if self.state.can_connect(key):
+                    label = f"{self._block_name(block.id)}{SEP}{port.display_name}"
+                    candidates.append((key, label))
+        if not candidates:
+            ui.notify(
+                "No free input inside the group can take this output.", type="info", position="top"
+            )
+            return
+        with ui.dialog() as dialog, ui.card().classes("w-[26rem] max-w-full apb-group-ports"):
+            ui.label(f"Connect to a port inside '{group.name}'").classes("text-base font-medium")
+            for i, (_, label) in enumerate(candidates):
+                ui.button(label, on_click=lambda i=i: dialog.submit(i)).props(
+                    "flat dense no-caps align=left"
+                ).classes("w-full apb-group-port-choice")
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Cancel", on_click=lambda: dialog.submit(None)).props("flat")
+        choice = await dialog
+        dialog.delete()
+        if choice is None:
+            return
+        key = candidates[int(choice)][0]
+        try:
+            self.state.connect(key)
+        except EditError as exc:
+            ui.notify(str(exc), type="warning", position="top")
+            return
+        self.runner.mark_edited(key.target_block)
+        self._reload_canvas("keep")
 
     def _multi_panel(self) -> None:
         """Panel for several selected blocks: their labels, *Delete* (spec 15 §3.1)."""
@@ -1204,6 +1578,12 @@ class EditorPage:
                     "flat dense no-caps align=left"
                 ).classes("w-full text-sm apb-multi-item")
         with ui.row().classes("w-full gap-2 mt-2"):
+            if self.view is None:
+                ui.button(
+                    "Group", icon="layers", on_click=lambda: self.group_blocks(list(self.multi))
+                ).props("outline dense").classes("apb-group-button").tooltip(
+                    "Show these blocks as one group block (Ctrl+G)"
+                )
             ui.button(
                 "Delete",
                 icon="delete",
@@ -1213,39 +1593,61 @@ class EditorPage:
 
     def _on_removed(self, p: Payload) -> None:
         block_id = str(p["id"])
+        if self._kind(block_id) != "block":
+            self._reload_canvas("keep")  # groups and stubs are not removed this way
+            return
+        in_group = self.state.group_of(block_id) is not None
         self.state.remove_block(block_id)
+        if in_group and self.view is not None:
+            self._reload_canvas("keep")  # the stubs may change, or the group went
         if self.selected == block_id:
             self.selected = None
             self._show_preview()
         self._show_panel()
 
     def _on_connected(self, p: Payload) -> None:
-        key = ConnectionKey(
-            str(p["source_block"]),
-            str(p["source_port"]),
-            str(p["target_block"]),
-            str(p["target_port"]),
-        )
+        src = self._view.endpoint(str(p["source_block"]), str(p["source_port"]))
+        dst = self._view.endpoint(str(p["target_block"]), str(p["target_port"]))
+        if src is None or dst is None or dst.kind != "block":
+            self.canvas.disconnect(p)
+            if dst is not None and dst.kind == "group_in":
+                hint = "Drop the connector on the group block to choose the port inside."
+            elif dst is not None and dst.kind == "stub_out":
+                hint = "Use the block's 'Use outside the group' to make a new group output."
+            else:
+                hint = "These ports cannot be connected."
+            ui.notify(hint, type="warning", position="top")
+            return
+        key = ConnectionKey(src.port.block, src.port.port, dst.port.block, dst.port.port)
         try:
             self.state.connect(key)
         except (EditError, KeyError) as exc:
             self.canvas.disconnect(p)
             ui.notify(str(exc), type="warning", position="top")
+            return
         self.runner.mark_edited(key.target_block)
+        if src.kind != "block":
+            self._reload_canvas("keep")  # a group port or stub changed
         self._show_panel()
 
     def _on_disconnected(self, p: Payload) -> None:
         if p.get("source_block") is None:
             return
-        self.state.disconnect(
-            ConnectionKey(
-                str(p["source_block"]),
-                str(p["source_port"]),
-                str(p["target_block"]),
-                str(p["target_port"]),
+        # A line of a group port or stub stands for every connector behind it (spec 15).
+        involved = {
+            e.kind
+            for e in (
+                self._view.endpoint(str(p["source_block"]), str(p["source_port"])),
+                self._view.endpoint(str(p["target_block"]), str(p["target_port"])),
             )
-        )
-        self.runner.mark_edited(str(p["target_block"]))
+            if e is not None
+        }
+        for conn in real_connections(self.state, self._view, p):
+            key = ConnectionKey.of(conn)
+            self.state.disconnect(key)
+            self.runner.mark_edited(key.target_block)
+        if involved - {"block"}:
+            self._reload_canvas("keep")
         self._show_panel()
 
     # ---- run --------------------------------------------------------------------------------
@@ -1282,7 +1684,7 @@ class EditorPage:
                     "error",
                     issue.block_id,
                 )
-            self.canvas.set_states({i.block_id: "error" for i in outcome if i.block_id})
+            self._push_states({i.block_id: "error" for i in outcome if i.block_id})
             ui.notify("The pipeline has problems: see the log", type="negative")
             return
         text, kind = summary(outcome)
@@ -1437,6 +1839,8 @@ class EditorPage:
 
     def _add_block_at(self, type_id: str, x: float, y: float) -> None:
         block = self.state.add_block(type_id, x, y)
+        if self.view is not None:
+            self.state.add_to_group(block.id, self.view)  # added inside an open group
         self.canvas.add_node(self.state.node_spec(block))
         self.select_block(block.id)  # open its parameter form right away
 
@@ -1452,7 +1856,10 @@ class EditorPage:
         if not label.strip():
             return
         self.state.rename_block(block_id, label.strip())
-        self.canvas.update_node(self.state.node_spec(self.state.pipeline.block(block_id)))
+        if self.state.pipeline.groups:
+            self._reload_canvas("keep")  # group port labels and stubs name the blocks
+        else:
+            self.canvas.update_node(self.state.node_spec(self.state.pipeline.block(block_id)))
         self.preview_title.text = f"Preview — {label.strip()}"
 
     # ---- files -------------------------------------------------------------------------------
@@ -1606,6 +2013,12 @@ class EditorPage:
         dialog.open()
 
     def _after_load(self) -> None:
+        self.view = None
+        self._main_view = None
+        self.selected_group = None
+        self.multi = []
+        self._shown_states = {}
+        self._update_pathbar()
         self.selected = None
         self.runner.results.clear()
         self.runner.executor.clear_cache()

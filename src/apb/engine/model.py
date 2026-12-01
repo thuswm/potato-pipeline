@@ -14,6 +14,7 @@ from pydantic import (
     SerializerFunctionWrapHandler,
     field_validator,
     model_serializer,
+    model_validator,
 )
 
 from apb.units import UnitSystem
@@ -83,6 +84,24 @@ class Connection(_Model):
         return data
 
 
+class Group(_Model):
+    """Blocks shown as one group block on the canvas (spec 15 §3.3). Layout only.
+
+    The pipeline stays flat: blocks and connections do not change when they are grouped, so
+    the engine ignores groups (CS-27).
+    """
+
+    id: str = Field(default_factory=lambda: new_id("g"))
+    name: str = "Group"
+    position: tuple[float, float] = (0.0, 0.0)
+    blocks: list[str] = Field(default_factory=list, description="Ids of the blocks inside")
+    exposed: list[PortRef] = Field(
+        default_factory=list,
+        description="Output ports inside that are ports of the group block even while "
+        "nothing outside uses them (*Use outside the group…*)",
+    )
+
+
 class PipelineMetadata(_Model):
     """Descriptive data of a pipeline."""
 
@@ -112,6 +131,7 @@ class PipelineModel(_Model):
     variables: dict[str, Any] = Field(default_factory=dict)
     blocks: list[BlockInstance] = Field(default_factory=list)
     connections: list[Connection] = Field(default_factory=list)
+    groups: list[Group] = Field(default_factory=list)
     macros: list[dict[str, Any]] = Field(
         default_factory=list, description="Reserved for macro blocks (later version)."
     )
@@ -132,6 +152,20 @@ class PipelineModel(_Model):
             )
             raise ValueError(msg)
         return SCHEMA_VERSION
+
+    @model_validator(mode="after")
+    def _check_groups(self) -> PipelineModel:
+        """Group members must be blocks of the pipeline, each in at most one group."""
+        known = {b.id for b in self.blocks}
+        seen: set[str] = set()
+        for group in self.groups:
+            for block_id in group.blocks:
+                if block_id not in known:
+                    raise ValueError(f"group {group.name!r}: no block with id {block_id!r}")
+                if block_id in seen:
+                    raise ValueError(f"block {block_id!r} is in more than one group")
+                seen.add(block_id)
+        return self
 
     def block(self, block_id: str) -> BlockInstance:
         """Return the block instance with the given ID.

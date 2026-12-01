@@ -22,6 +22,14 @@ a minor release may break pipeline files; such changes are listed under **Breaki
   vertical part of a connector sideways to move it. New pipelines start right-angled,
   existing ones keep their curved connectors until changed.
 
+- **Groups:** select blocks and *Group* (Ctrl+G): they become one group block whose ports
+  are the connectors crossing its border, labelled with the block inside. Double-click
+  opens it (path bar *Pipeline › Name*, Esc goes back); inside, everything works as on the
+  main canvas, and stubs show where the outside connectors go. Drop a connector on a group
+  block to choose the port inside; *Use outside the group* makes an inside output a port.
+  *Ungroup* gives back exactly what was there: the pipeline file stays flat, so runs and
+  `apb run` are not affected. The group block shows the worst run state of its blocks.
+
 ### Changed
 - **Pipeline file format 2** (`schema_version`): files of earlier versions open as before
   and are saved as version 2; 0.4.0 and earlier refuse version 2 files with "made with a

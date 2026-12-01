@@ -169,3 +169,28 @@ def test_run_in_worker_thread(registry, tmp_path: Path):
     thread.start()
     thread.join(timeout=10)
     assert results and results[0].ok
+
+
+def test_groups_change_nothing_for_the_engine(registry, tmp_path):
+    """Spec 15 CS-27: a grouped pipeline runs exactly as the flat one, after a file round trip."""
+    from apb.engine.model import Group
+
+    flat = Executor(registry).run(chain(), tmp_path)
+    grouped = chain()
+    grouped.groups.append(Group(name="Middle", blocks=["scale", "total"]))
+    grouped = PipelineModel.from_json(grouped.to_json())
+    assert grouped.groups[0].blocks == ["scale", "total"]
+    result = Executor(registry).run(grouped, tmp_path / "g")
+    assert result.ok
+    assert result.output("total", "value") == flat.output("total", "value") == 60.0
+
+
+def test_group_members_are_checked_on_load():
+    p = chain()
+    data = p.model_dump(mode="json")
+    data["groups"] = [{"name": "A", "blocks": ["nope"]}]
+    with pytest.raises(ValueError, match="no block with id 'nope'"):
+        PipelineModel.model_validate(data)
+    data["groups"] = [{"name": "A", "blocks": ["src"]}, {"name": "B", "blocks": ["src"]}]
+    with pytest.raises(ValueError, match="more than one group"):
+        PipelineModel.model_validate(data)
