@@ -96,14 +96,54 @@
 .apb-canvas .apb-in { padding-left: 9px; }
 .apb-canvas .apb-out { padding-right: 9px; text-align: right; }
 
-/* Header colour by library category */
-.apb-canvas .apb-cat-input  .apb-head { background: #e6f0ff; }
-.apb-canvas .apb-cat-table  .apb-head { background: #eef2f6; }
-.apb-canvas .apb-cat-loads  .apb-head { background: #fff4e5; }
-.apb-canvas .apb-cat-python .apb-head { background: #fff9db; }
-.apb-canvas .apb-cat-units  .apb-head { background: #eef2f6; }
-.apb-canvas .apb-cat-output .apb-head { background: #e9f7ef; }
-.apb-canvas .apb-cat-unknown .apb-head { background: #fde2e2; }
+/* Header colour by library category: one set for the canvas and the library (spec 06
+   GUI-39). The key is the first part of the category, lower case (Input/Nastran -> input). */
+:root {
+  --apb-cat-input: #e6f0ff;
+  --apb-cat-table: #eef2f6;
+  --apb-cat-loads: #fff4e5;
+  --apb-cat-python: #fff9db;
+  --apb-cat-units: #eef2f6;
+  --apb-cat-output: #e9f7ef;
+  --apb-cat-figures: #f3e8ff;
+  --apb-cat-checks: #e0f2f1;
+  --apb-cat-unknown: #fde2e2;
+}
+.apb-cat-input   { --apb-cat: var(--apb-cat-input); }
+.apb-cat-table   { --apb-cat: var(--apb-cat-table); }
+.apb-cat-loads   { --apb-cat: var(--apb-cat-loads); }
+.apb-cat-python  { --apb-cat: var(--apb-cat-python); }
+.apb-cat-units   { --apb-cat: var(--apb-cat-units); }
+.apb-cat-output  { --apb-cat: var(--apb-cat-output); }
+.apb-cat-figures { --apb-cat: var(--apb-cat-figures); }
+.apb-cat-checks  { --apb-cat: var(--apb-cat-checks); }
+.apb-cat-unknown { --apb-cat: var(--apb-cat-unknown); }
+.apb-canvas .apb-node .apb-head { background: var(--apb-cat, #ffffff); }
+
+/* Library entries drawn as small blocks (spec 06 GUI-39) */
+/* The category's content: entries stacked closely, all as wide as the drawer allows. */
+.nicegui-expansion-content:has(> .apb-lib-block) {
+  gap: 5px;
+  padding: 2px 8px 10px 16px;
+  align-items: stretch;
+}
+.apb-lib-block.q-item {
+  min-height: 28px;
+  margin: 0;
+  padding: 2px 10px;
+  background: var(--apb-cat, #ffffff);
+  border: 1px solid #9aa4b2;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  color: #1f2933;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: grab;
+}
+.apb-lib-block.q-item:hover { border-color: #1f6feb; }
+.apb-lib-block.q-item:active { cursor: grabbing; }
+.apb-lib-block .q-focus-helper { display: none; }
+.apb-lib-block .apb-missing-extra { font-weight: 400; }
 
 .apb-canvas .drawflow-node.apb-highlight { box-shadow: 0 0 0 3px #f59e0b; }
 

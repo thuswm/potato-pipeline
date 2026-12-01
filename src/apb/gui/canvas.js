@@ -9,6 +9,21 @@ function portIndex(cls) {
   return parseInt(String(cls).split("_")[1], 10) - 1;
 }
 
+//: Data type of a block dragged from the library (spec 06 GUI-41).
+const BLOCK_MIME = "application/x-apb-block";
+
+// Library entries carry their block type in `data-apb-type`; one listener per page puts it
+// on the drag.
+if (!window.__apbLibraryDrag) {
+  window.__apbLibraryDrag = true;
+  document.addEventListener("dragstart", (e) => {
+    const entry = e.target instanceof Element ? e.target.closest("[data-apb-type]") : null;
+    if (!entry) return;
+    e.dataTransfer.setData(BLOCK_MIME, entry.dataset.apbType);
+    e.dataTransfer.effectAllowed = "copy";
+  });
+}
+
 function esc(text) {
   const div = document.createElement("div");
   div.textContent = text == null ? "" : String(text);
@@ -30,6 +45,18 @@ export default {
     editor.zoom_enter = () => {};
     editor.start();
     this.$el.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
+    this.$el.addEventListener("dragover", (e) => {
+      if (!e.dataTransfer.types.includes(BLOCK_MIME)) return;
+      e.preventDefault(); // allows the drop
+      e.dataTransfer.dropEffect = "copy";
+    });
+    this.$el.addEventListener("drop", (e) => {
+      const typeId = e.dataTransfer.getData(BLOCK_MIME);
+      if (!typeId) return;
+      e.preventDefault();
+      const p = this.toCanvas(e.clientX, e.clientY);
+      this.$emit("block_dropped", { type_id: typeId, x: p.x, y: p.y });
+    });
     this.editor = editor;
     this.byBlock = {}; // block id -> {nid, spec}
     this.byNode = {}; // Drawflow node id (string) -> spec
@@ -287,6 +314,16 @@ export default {
         const el = document.getElementById(`node-${entry.nid}`);
         if (el) el.classList.toggle("apb-warn", warn.has(blockId));
       });
+    },
+
+    toCanvas(clientX, clientY) {
+      // Canvas coordinates of a screen point: the inverse of
+      // screen = c + (p - c) * zoom + translate (c: middle of the canvas element).
+      const ed = this.editor;
+      const rect = this.$el.getBoundingClientRect();
+      const cx = rect.width / 2, cy = rect.height / 2;
+      const sx = clientX - rect.left, sy = clientY - rect.top;
+      return { x: cx + (sx - cx - ed.canvas_x) / ed.zoom, y: cy + (sy - cy - ed.canvas_y) / ed.zoom };
     },
 
     view_center() {

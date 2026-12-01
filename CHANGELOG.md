@@ -12,6 +12,13 @@ a minor release may break pipeline files; such changes are listed under **Breaki
   view), after showing where and with which Python and asking; `apb-gui.bat` starts it.
 - Opening a pipeline with FE views while `[fem]` is missing shows, once per session, the
   command that adds it, with a *Copy* button; the block library marks the FE view "[fem]".
+- Block library: entries look like small blocks in the colours of their category on the
+  canvas; *Expand all* / *Collapse all* buttons; drag a block onto the canvas to place it
+  where it is dropped (a click still adds it).
+
+### Changed
+- *Figures* and *Checks* blocks have their own header colour (light violet, light teal)
+  instead of white.
 
 ### Fixed
 - The "FE view needs [fem]" message gave a command that does not work (the package is not

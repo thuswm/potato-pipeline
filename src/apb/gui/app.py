@@ -39,7 +39,7 @@ from apb.gui import h5viewer, launcher, recent
 from apb.gui.analysis_panel import AnalysisPanel
 from apb.gui.canvas import NodeCanvas, Payload, add_canvas_css
 from apb.gui.constants_panel import ConstantsPanel
-from apb.gui.editor import ConnectionKey, EditError, EditorState
+from apb.gui.editor import ConnectionKey, EditError, EditorState, category_key
 from apb.gui.femview_editor import FemViewEditor
 from apb.gui.femview_panel import FemViewPanel
 from apb.gui.filedialog import FileDialog, confirm
@@ -196,6 +196,7 @@ class EditorPage:
                     with ui.scroll_area().classes("w-full grow border rounded") as self.log_area:
                         self.log = ui.column().classes("w-full gap-0")
         self.canvas.on_event("block_moved", self._on_moved)
+        self.canvas.on_event("block_dropped", self._on_dropped)
         self.canvas.on_event("block_selected", self._on_selected)
         self.canvas.on_event("block_removed", self._on_removed)
         self.canvas.on_event("connection_created", self._on_connected)
@@ -264,7 +265,13 @@ class EditorPage:
         for cls in registry:
             groups[cls.category].append(cls)
         with ui.left_drawer(value=True, bordered=True).classes("p-2 bg-white").props("width=240"):
-            ui.label("Block library").classes("font-medium text-slate-700")
+            with ui.row().classes("w-full items-center no-wrap gap-0"):
+                ui.label("Block library").classes("font-medium text-slate-700")
+                ui.space()
+                expand_all = ui.button(icon="unfold_more").props("flat dense round size=sm")
+                expand_all.classes("apb-lib-expand").tooltip("Expand all")
+                collapse_all = ui.button(icon="unfold_less").props("flat dense round size=sm")
+                collapse_all.classes("apb-lib-collapse").tooltip("Collapse all")
             search = (
                 ui.input(placeholder="Search…").props("dense clearable outlined").classes("w-full")
             )
@@ -278,10 +285,11 @@ class EditorPage:
                 ):
                     texts = []
                     for cls in groups[category]:
+                        drag = f'draggable="true" data-apb-type="{cls.type_id}"'
                         item = (
                             ui.item(on_click=lambda c=cls: self.add_block(c.type_id))
-                            .props("dense clickable")
-                            .classes("text-sm rounded")
+                            .props(f"dense clickable {drag}")
+                            .classes(f"apb-lib-block apb-cat-{category_key(cls.category)}")
                         )
                         missing = cls.missing_extra()
                         with item, ui.row().classes("w-full items-center no-wrap gap-1"):
@@ -313,9 +321,17 @@ class EditorPage:
                     if term:
                         exp.value = True
 
+            def open_all(value: bool) -> None:
+                """Expand or collapse every category shown (spec 06 GUI-40)."""
+                for exp, _ in expansions:
+                    if exp.visible:
+                        exp.value = value
+
             search.on_value_change(filter_library)
+            expand_all.on_click(lambda: open_all(True))
+            collapse_all.on_click(lambda: open_all(False))
             ui.label(
-                "Click a block to add it. Drag from an output dot to an input dot to "
+                "Click or drag a block to add it. Drag from an output dot to an input dot to "
                 "connect. Select a block or connector and press Delete to remove it."
             ).classes("text-xs text-slate-500 mt-3")
 
@@ -1303,7 +1319,21 @@ class EditorPage:
         """Add a block in the middle of the visible canvas area."""
         x, y = await self.canvas.view_center()
         self._offset = (self._offset + 1) % 8
-        block = self.state.add_block(type_id, x + 24 * self._offset, y + 24 * self._offset)
+        self._add_block_at(type_id, x + 24 * self._offset, y + 24 * self._offset)
+
+    def _on_dropped(self, p: Payload) -> None:
+        """A library block was dropped on the canvas: add it there (spec 06 GUI-41)."""
+        type_id = str(p.get("type_id", ""))
+        if type_id not in self.state.registry:
+            return
+        try:
+            x, y = float(p["x"]), float(p["y"])
+        except (KeyError, TypeError, ValueError):
+            return
+        self._add_block_at(type_id, x, y)
+
+    def _add_block_at(self, type_id: str, x: float, y: float) -> None:
+        block = self.state.add_block(type_id, x, y)
         self.canvas.add_node(self.state.node_spec(block))
         self.select_block(block.id)  # open its parameter form right away
 

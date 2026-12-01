@@ -39,7 +39,7 @@ Each step starts with its spec change (first proposal, user reviews), then code 
 
 ## B. Block library
 
-- [ ] 4. **Spec 06 + code: the library as blocks.** Each entry is drawn as a small block
+- [x] 4. **Spec 06 + code: the library as blocks.** Each entry is drawn as a small block
       with the rounded corners and the category colour it has on the canvas; *Expand all* /
       *Collapse all* buttons next to the search field (search still opens the categories
       with matches). Browser test: buttons, drag from a block-shaped entry still adds it.

@@ -33,6 +33,15 @@ from apb.engine.variables import referenced_names, rename_reference
 PIPELINE_SUFFIX = ".apb.json"
 
 
+def category_key(category: str) -> str:
+    """Colour key of a library category: its first part, lower case (``Input/Nastran`` → ``input``).
+
+    The canvas header and the library entry use the CSS class ``apb-cat-<key>`` (spec 06
+    GUI-39).
+    """
+    return category.split("/")[0].strip().lower()
+
+
 class _Unset:
     """Marker: remove a stored parameter (use the default)."""
 
@@ -595,7 +604,7 @@ class EditorState:
             "id": block.id,
             "label": block.label or (cls.title if cls else block.type_id),
             "type_title": cls.title if cls else f"Unknown: {block.type_id}",
-            "category": cls.category.split("/")[0].lower() if cls else "unknown",
+            "category": category_key(cls.category) if cls else "unknown",
             "inputs": [port(p) for p in inputs],
             "outputs": [port(p) for p in outputs],
             "x": block.position[0],

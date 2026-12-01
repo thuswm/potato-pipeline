@@ -282,6 +282,45 @@ Design:
   The *Open recent* submenu is rebuilt each time the File menu opens, so tabs see each
   other's changes. There is no start screen; the menu is the only place.
 
+### 3.9 The block library as blocks (GUI-39 … GUI-41) — round 9 (reviewed 2026-12-01)
+
+From the user's test of 0.4.0 (2026-12-01): the library needs collapse and expand buttons,
+and its entries should look like the blocks on the canvas (rounded box, same colours).
+The new colours and drag onto the canvas were accepted in review (2026-12-01).
+
+| ID | Requirement | Prio |
+|----|-------------|------|
+| GUI-39 | **Library entries drawn as small blocks:** rounded corners, border and shadow as on the canvas, the header colour of the block's category; the "[fem]" mark of a block whose optional part is missing (spec 14 §3.12) stays | M |
+| GUI-40 | **Expand all / Collapse all** buttons in the library header; search still opens the categories with matches | M |
+| GUI-41 | **Drag a library block onto the canvas** to place it where it is dropped; a click still adds it as today (GUI-05 named drag, only click was built) | S |
+
+Design:
+
+- **One set of category colours** for canvas and library: CSS variables on `:root` in
+  `canvas.css` (`--apb-cat-input: #e6f0ff`, …), used by the canvas header classes
+  `apb-cat-*` and by the library entries, so they cannot drift apart. The colour key stays
+  the first part of the category (`Input/Nastran` → `input`).
+- **Colours for the categories that have none today** (their blocks have a white header on
+  the canvas now): *Figures* light violet `#f3e8ff` (the colour family of the figure port),
+  *Checks* light teal `#e0f2f1`. The other colours are unchanged.
+- **An entry** is about 30 px high: the block title in the header colour over the full
+  width, 6 px corners, 1 px border `#9aa4b2`, light shadow, 4 px between entries; on hover
+  the border turns blue as for a selected block, and the pointer is a hand (click) or the
+  drag cursor. No ports are drawn (too small to read); the tooltip keeps the description.
+- **Buttons:** two small icon buttons right of the title *Block library*: *Expand all*
+  (`unfold_more`) and *Collapse all* (`unfold_less`). While a search term is typed they act
+  on the categories with matches. The open/closed state is not remembered (all open after
+  a start, as today).
+- **Drag (GUI-41):** HTML drag and drop from the entry to the canvas; on drop the canvas
+  turns the pointer position into canvas coordinates (pan and zoom taken into account) and
+  adds the block with its top-left corner there. Dropping outside the canvas does nothing.
+  The hint under the library becomes "Click or drag a block to add it. …".
+
+Tests (browser): entries have the category colour of the canvas header (computed style);
+*Collapse all* closes every category, *Expand all* opens them, with and without a search;
+dragging *Read CSV* to a point on the canvas adds a block near that point (also after
+zooming); a click still adds one.
+
 ## 4. Out of scope (v1)
 
 Multi-user editing, remote server deployment with authentication, minimap, block grouping,
