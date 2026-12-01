@@ -257,7 +257,28 @@ def test_scroll_pans_and_pinch_zooms_around_the_pointer(page):
     assert page.evaluate("window.scrollY") == 0  # the page itself did not scroll
 
 
+def show(pg, label: str) -> None:
+    """Make a block visible: open its group, or go back to the main canvas (spec 15)."""
+    if node(pg, label).count():
+        return
+    if pg.locator(".apb-pathbar").is_visible():
+        pg.locator(".apb-pathbar-back").click()
+        pg.wait_for_timeout(600)
+        if node(pg, label).count():
+            return
+    groups = pg.locator(".drawflow-node.apb-kind-group")
+    for i in range(groups.count()):
+        groups.nth(i).locator(".apb-head").dblclick()
+        pg.wait_for_timeout(700)
+        if node(pg, label).count():
+            return
+        pg.locator(".apb-pathbar-back").click()
+        pg.wait_for_timeout(600)
+
+
 def select(pg, label: str) -> None:
+    """Click a block; if it is inside a group, open that group first, as a user would."""
+    show(pg, label)
     node(pg, label).locator(".apb-head").click()
     pg.wait_for_timeout(400)
 
@@ -277,7 +298,7 @@ def run_all(pg) -> None:
 
 def states(pg) -> set[str]:
     classes = pg.eval_on_selector_all(
-        ".drawflow-node",
+        ".drawflow-node:not(.apb-kind-stub)",  # stubs inside a group have no state
         "els => els.map(e => [...e.classList].find(c => c.startsWith('apb-state-')) || '')",
     )
     return set(classes)
@@ -959,10 +980,11 @@ def test_graph_panel_fields_per_kind_and_live_preview(page, workdir: Path):
     assert page.locator(".q-tab-panels img").first.get_attribute("src") != before
     assert page.locator(".q-notification", has_text="Run finished").count() <= 1  # only Run all
     # Only the graph ran; what uses it (the report) is now out of date, nothing else.
-    assert "apb-state-done" in node(page, "Global margins graph").get_attribute("class")
-    assert "apb-state-stale" in node(page, "Test case report").get_attribute("class")
+    assert state_of(page, "Global margins graph") == "done"
+    assert state_of(page, "Test case report") == "stale"  # on the main canvas
     stale = page.locator(".drawflow-node.apb-state-stale")
-    assert stale.count() == 1
+    assert stale.count() == 1  # the group "Fastener check" is done: all its blocks are
+    select(page, "Global margins graph")  # back to the graph's panel
 
     page.get_by_role("button", name="Add line").click()
     page.wait_for_timeout(400)
@@ -977,7 +999,7 @@ def test_graph_panel_fields_per_kind_and_live_preview(page, workdir: Path):
 @pytest.mark.fem  # the test case has FE view blocks
 @pytest.mark.parametrize("server", ["test_case.apb.json"], indirect=True)
 def test_test_case_pipeline_runs_in_the_gui(page, workdir: Path):
-    assert counts(page) == (21, 39)
+    assert counts(page) == (13, 31)  # two groups (spec 15): 21 blocks, 39 connectors
     assert node(page, "Frequency requirement").locator(".apb-sub").inner_text() == (
         "Requirement check"
     )
@@ -1034,6 +1056,7 @@ def test_test_case_pipeline_runs_in_the_gui(page, workdir: Path):
 
 
 def state_of(page, label: str) -> str:
+    show(page, label)
     classes = node(page, label).get_attribute("class") or ""
     return next(c for c in classes.split() if c.startswith("apb-state-")).removeprefix("apb-state-")
 
@@ -1126,6 +1149,7 @@ def test_clear_output_of_a_block_clears_everything_downstream(page, workdir: Pat
     assert state_of(page, "Local margins") == "done"
     assert not (workdir / ".apb" / "test_case" / "global_margins").exists()
     assert (workdir / ".apb" / "test_case" / "local_margins").exists()
+    select(page, "Global margins")
     assert page.get_by_text("Not run yet").count() == 1
     assert page.locator(".apb-stored").count() == 0  # nothing stored for this block now
     assert (workdir / "output" / "test_case_report.docx").exists()  # written files stay
@@ -1463,7 +1487,7 @@ def test_constants_panel_edit_add_rename_delete(page, workdir: Path):
     name.press("Enter")
     page.wait_for_timeout(600)
     assert page.get_by_text("Renamed SF to SF_ult").first.is_visible()
-    assert counts(page) == (21, 39)
+    assert counts(page) == (13, 31)  # two groups (spec 15): 21 blocks, 39 connectors
 
     # Delete the unused constant (no question asked), then save.
     constant_row(page, 2).locator(".apb-constant-delete").click()
@@ -1495,7 +1519,7 @@ def test_deleting_a_used_constant_asks_first(page):
     page.locator(".q-dialog").get_by_role("button", name="Delete").click()
     page.wait_for_timeout(500)
     assert page.locator(".apb-constant-row").count() == 1
-    assert counts(page) == (21, 37)  # its two connectors are gone
+    assert counts(page) == (13, 29)  # its two connectors are gone
 
 
 def test_report_side_panel_summary_and_editor_tabs(page):

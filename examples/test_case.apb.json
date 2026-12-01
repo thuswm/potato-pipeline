@@ -8,7 +8,7 @@
   },
   "settings": {
     "default_unit_system": "SI",
-    "connector_style": "curved"
+    "connector_style": "right_angled"
   },
   "variables": {
     "doc_number": "APB-TC-001",
@@ -388,7 +388,7 @@
       },
       "position": [
         1230.0,
-        700.0
+        420.0
       ],
       "notes": ""
     },
@@ -1063,6 +1063,39 @@
       "name": "global_deformed"
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "fastener_check",
+      "name": "Fastener check",
+      "position": [
+        620.0,
+        420.0
+      ],
+      "blocks": [
+        "locs",
+        "global_forces",
+        "global_margins",
+        "local_forces",
+        "local_margins",
+        "margins_graph"
+      ],
+      "exposed": []
+    },
+    {
+      "id": "fe_figures",
+      "name": "FE figures",
+      "position": [
+        1180.0,
+        470.0
+      ],
+      "blocks": [
+        "model_view",
+        "mode_t1_view",
+        "mode_t2_view",
+        "global_view"
+      ],
+      "exposed": []
+    }
+  ],
   "macros": []
 }

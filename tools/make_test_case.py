@@ -20,6 +20,7 @@ from pathlib import Path
 from apb.blocks.solvers.fingerprint import fingerprint
 from apb.blocks.solvers.record import ADOPTED, RunRecord, record_path, write_record
 from apb.engine import PipelineModel, save_pipeline
+from apb.engine.model import Group
 from apb.units import UnitSystem
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -205,7 +206,7 @@ def build() -> PipelineModel:
         "global_view",
         "Global deformed shape",
         940,
-        700,
+        420,  # inside the group "FE figures", under the mode shapes
         show="deformed",
         camera="-y",
         color_by="type",
@@ -361,6 +362,29 @@ def build() -> PipelineModel:
         p.connect(source, "report.items", name=name)
     for number, connection in enumerate(p.connections, start=1):
         connection.id = f"c{number}"  # fixed ids: the file is reproducible
+    # Structure on the canvas (spec 15): right-angled connectors and two groups. Layout only.
+    p.settings.connector_style = "right_angled"
+    p.groups = [
+        Group(
+            id="fastener_check",
+            name="Fastener check",
+            position=(620.0, 420.0),
+            blocks=[
+                "locs",
+                "global_forces",
+                "global_margins",
+                "local_forces",
+                "local_margins",
+                "margins_graph",
+            ],
+        ),
+        Group(
+            id="fe_figures",
+            name="FE figures",
+            position=(1180.0, 470.0),
+            blocks=["model_view", "mode_t1_view", "mode_t2_view", "global_view"],
+        ),
+    ]
     return p
 
 

@@ -124,6 +124,7 @@
 :root { --apb-cat-group: #e2e8f0; }
 .apb-cat-group { --apb-cat: var(--apb-cat-group); }
 .apb-canvas .drawflow .drawflow-node.apb-kind-group {
+  width: 300px; /* port labels name the block inside: wider than a block */
   box-shadow: 4px 4px 0 -1px #ffffff, 4px 4px 0 0 #9aa4b2, 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 .apb-canvas .drawflow .drawflow-node.apb-kind-group .apb-label::before {

@@ -133,6 +133,30 @@ apb run examples/test_case.apb.json         # run a pipeline without the GUI
 apb h5view examples/fem/modal.h5            # look through an HDF5 result file
 ```
 
+## Working on the canvas
+
+- **Adding blocks:** click a block in the *Block library* (it lands in the middle of the
+  view), or drag it to where you want it. The library's buttons expand or collapse all
+  categories; the search field filters them.
+- **Connecting:** drag from an output dot to an input dot. Ports are coloured by type, and
+  connectors between incompatible types are refused with a message.
+- **Selecting several blocks:** Ctrl+click adds or removes a block, Shift+drag on the empty
+  canvas draws a box, Ctrl+A selects all, Esc clears. Drag one of them to move them all;
+  Delete removes them (after asking).
+- **Connectors:** *Pipeline › Variables and settings… › Connectors*: right-angled (default
+  for new pipelines) or curved. Drag the vertical part of a right-angled connector sideways
+  to move it.
+- **Groups:** select blocks and press *Group* in the panel (or Ctrl+G). They become one
+  group block; every connector that crosses its border becomes a port of the group block,
+  labelled with the block inside, so you still see what goes where. Double-click a group
+  to open it: its blocks, stubs for the outside ends, and a path bar *Pipeline › Name*
+  (Esc goes back). Drop a connector on a group block to pick the port inside; *Use outside
+  the group* in a block's panel makes one of its outputs a port of the group. *Ungroup*
+  gives back exactly what was there: groups only change the view, never how the pipeline
+  runs. `examples/test_case.apb.json` has two groups, *Fastener check* and *FE figures*.
+- **Moving around:** scroll (two fingers on a touchpad, mouse wheel) pans, Ctrl+wheel or
+  pinch zooms; *View › Fit to window*.
+
 ## Blocks
 
 | Category | Blocks |

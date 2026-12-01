@@ -30,6 +30,9 @@ a minor release may break pipeline files; such changes are listed under **Breaki
   *Ungroup* gives back exactly what was there: the pipeline file stays flat, so runs and
   `apb run` are not affected. The group block shows the worst run state of its blocks.
 
+- The test case `examples/test_case.apb.json` has right-angled connectors and two groups,
+  *Fastener check* and *FE figures*; README section *Working on the canvas*.
+
 ### Changed
 - **Pipeline file format 2** (`schema_version`): files of earlier versions open as before
   and are saved as version 2; 0.4.0 and earlier refuse version 2 files with "made with a

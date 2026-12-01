@@ -157,6 +157,18 @@ def group_ports(state: EditorState, group: Group) -> tuple[list[GroupPort], list
     return order, sorted(outs.values(), key=lambda p: (p.y, p.name))
 
 
+#: Smallest vertical distance between two stubs.
+STUB_GAP = 40.0
+
+
+def _stub_heights(wanted: list[float]) -> list[float]:
+    """Heights of stubs next to their blocks (``wanted``, ascending), at least STUB_GAP apart."""
+    out: list[float] = []
+    for y in wanted:
+        out.append(max(y, out[-1] + STUB_GAP) if out else y)
+    return out
+
+
 def _port_spec(name: str, label: str, type_: str) -> dict[str, Any]:
     return {"name": name, "label": label, "type": type_, "multiple": True, "optional": True}
 
@@ -282,7 +294,8 @@ def build_view(state: EditorState, group_id: str | None) -> View:
         ins, outs = group_ports(state, group)
         x0 = min((b.position[0] for b in blocks), default=0.0)
         x1 = max((b.position[0] for b in blocks), default=0.0)
-        y0 = min((b.position[1] for b in blocks), default=0.0)
+        in_y = _stub_heights([p.y for p in ins])
+        out_y = _stub_heights([p.y for p in outs])
         in_ids: dict[tuple[str, str], str] = {}
         for i, p in enumerate(ins):
             node_id = f"{STUB_IN}{i}"
@@ -298,7 +311,7 @@ def build_view(state: EditorState, group_id: str | None) -> View:
                     "inputs": [],
                     "outputs": [_port_spec("out", "", p.type)],
                     "x": x0 - 280,
-                    "y": y0 + 70 * i,
+                    "y": in_y[i],
                 }
             )
         out_ids: dict[tuple[str, str], str] = {}
@@ -317,7 +330,7 @@ def build_view(state: EditorState, group_id: str | None) -> View:
                     "inputs": [_port_spec("in", "", p.type)],
                     "outputs": [],
                     "x": x1 + 300,
-                    "y": y0 + 70 * i,
+                    "y": out_y[i],
                 }
             )
             add_conn(p.source.block, p.source.port, node_id, "in")

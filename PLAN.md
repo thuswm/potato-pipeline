@@ -77,7 +77,7 @@ Each step starts with its spec change (first proposal, user reviews), then code 
 
 ## D. Example, docs, release
 
-- [ ] 9. **Example and README:** the test case gets one or two groups (e.g. *Fastener
+- [x] 9. **Example and README:** the test case gets one or two groups (e.g. *Fastener
       check*, *FE figures*) and right-angled connectors; README sections for the library,
       multi-select and groups.
 - [ ] 10. **Release 0.5.0:** CI on `test/round-9`, Windows test by the user (checklist
