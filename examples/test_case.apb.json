@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "metadata": {
     "title": "Test case: modal analysis and CBUSH margins (real Nastran files)",
     "author": "",
@@ -7,7 +7,8 @@
     "description": ""
   },
   "settings": {
-    "default_unit_system": "SI"
+    "default_unit_system": "SI",
+    "connector_style": "curved"
   },
   "variables": {
     "doc_number": "APB-TC-001",

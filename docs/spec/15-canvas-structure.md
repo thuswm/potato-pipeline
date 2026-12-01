@@ -71,8 +71,9 @@ group); **bundles of connectors are left out** for now (revisit after groups are
   right by 20 px, vertical to half way between the two blocks (or below the lower block if
   they overlap in height), horizontal to the left, vertical to the input's height, 20 px
   into the input. Automatic; not draggable in this round.
-- **Dragging the vertical part (CS-12):** pointer over the vertical part of a selected
-  connector shows a ↔ cursor; dragging it changes `bend` (kept within 0.05 … 0.95), saved
+- **Dragging the vertical part (CS-12):** pointer over the vertical part of a connector
+  shows a ↔ cursor and a thicker line (any connector, it need not be selected first;
+  changed while building, 2026-12-01); dragging it changes `bend` (kept within 0.05 … 0.95), saved
   with the connector (`Connection.bend`, `null` = 0.5). When blocks move, the vertical part
   stays at the same fraction of the distance, so it never ends up outside the two blocks.
 - Drawflow draws connector paths with one function (`createCurvature`); this is replaced

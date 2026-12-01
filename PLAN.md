@@ -67,7 +67,7 @@ Each step starts with its spec change (first proposal, user reviews), then code 
       - Open question for the user: whether a group can be saved to the library (that is
         the user block library, see *Moved out*).
 - [x] 6. **Multi-select.** Browser tests.
-- [ ] 7. **Right-angled connectors** (drawflow's path function replaced; drag of the
+- [x] 7. **Right-angled connectors** (drawflow's path function replaced; drag of the
       vertical part). Browser tests; old pipelines open with curved lines.
 - [ ] 8. **Groups:** model (`groups` in the pipeline file, schema version bump with
       reading of older files), *Group* from the selection, group block with border ports,

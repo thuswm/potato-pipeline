@@ -113,3 +113,31 @@ def test_change_listener(state):
     state.add_block("table.sort", 0, 0)
     state.new()
     assert calls == ["untitled.apb.json *", "untitled.apb.json"]
+
+
+def test_new_pipelines_have_right_angled_connectors(state, tmp_path):
+    """Spec 15 §5 question 1: new pipelines right-angled; opened files keep their style."""
+    assert state.pipeline.settings.connector_style == "right_angled"
+    state.new()
+    assert state.graph_spec()["connector_style"] == "right_angled"
+    old = tmp_path / "old.apb.json"
+    old.write_text('{"schema_version": 1, "blocks": []}', encoding="utf-8")
+    state.open(old)
+    assert state.graph_spec()["connector_style"] == "curved"
+
+
+def test_set_bend_is_clamped_and_saved(state):
+    csv = state.add_block("table.read_csv", 0, 0).id
+    sort = state.add_block("table.sort", 300, 0).id
+    k = key(csv, "table", sort, "table")
+    state.connect(k)
+    state.dirty = False
+    state.set_bend(k, 0.3)
+    assert state.pipeline.connections[0].bend == 0.3 and state.dirty
+    assert state.graph_spec()["connections"][0]["bend"] == 0.3
+    state.set_bend(k, 2.0)
+    assert state.pipeline.connections[0].bend == 0.95
+    state.set_bend(k, None)
+    assert state.pipeline.connections[0].bend is None
+    with pytest.raises(EditError, match="Unknown connector"):
+        state.set_bend(key(sort, "table", csv, "table"), 0.5)

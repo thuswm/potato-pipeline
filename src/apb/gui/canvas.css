@@ -145,6 +145,9 @@
 .apb-lib-block .q-focus-helper { display: none; }
 .apb-lib-block .apb-missing-extra { font-weight: 400; }
 
+/* The vertical part of a right-angled connector can be dragged (spec 15 §3.2) */
+.apb-canvas .drawflow svg.connection .main-path.apb-bendable { cursor: ew-resize; stroke-width: 4px; }
+
 /* Several blocks selected (spec 15 §3.1) and the box of Shift+drag */
 .apb-canvas .drawflow .drawflow-node.apb-multi { border: 2px solid #1f6feb; margin: -1px; }
 .apb-canvas { position: relative; }

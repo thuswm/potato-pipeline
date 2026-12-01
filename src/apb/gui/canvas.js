@@ -24,6 +24,46 @@ if (!window.__apbLibraryDrag) {
   });
 }
 
+// ---- right-angled connectors (spec 15 §3.2) ------------------------------------------------
+
+const STUB = 20; // straight part at each port of a backward connector
+const RADIUS = 6; // rounded corners
+
+function numbers(d) {
+  return (String(d).match(/-?\d+(\.\d+)?(e-?\d+)?/g) || []).map(Number);
+}
+
+/** Points of a right-angled connector from (sx, sy) to (ex, ey). */
+function rightAnglePoints(sx, sy, ex, ey, bend) {
+  if (ex - sx >= 2 * STUB) {
+    const x = sx + bend * (ex - sx);
+    return [[sx, sy], [x, sy], [x, ey], [ex, ey]];
+  }
+  // Backward (or too close): around, half way between the ports, or below both.
+  const y = Math.abs(ey - sy) > 80 ? (sy + ey) / 2 : Math.max(sy, ey) + 60;
+  return [[sx, sy], [sx + STUB, sy], [sx + STUB, y], [ex - STUB, y], [ex - STUB, ey], [ex, ey]];
+}
+
+/** SVG path through the points, with rounded corners. */
+function roundedPath(points) {
+  // Drop points that make no corner (repeated, or on a straight line), e.g. a level connector.
+  points = points.filter((pt, i, all) => {
+    if (i === 0 || i === all.length - 1) return true;
+    const [px, py] = all[i - 1], [nx, ny] = all[i + 1];
+    return !((px === pt[0] && pt[0] === nx) || (py === pt[1] && pt[1] === ny));
+  });
+  let d = `M ${points[0][0]} ${points[0][1]}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [px, py] = points[i - 1], [cx, cy] = points[i], [nx, ny] = points[i + 1];
+    const r = Math.min(RADIUS, Math.hypot(cx - px, cy - py) / 2, Math.hypot(nx - cx, ny - cy) / 2);
+    const ax = cx - Math.sign(cx - px) * r, ay = cy - Math.sign(cy - py) * r;
+    const bx = cx + Math.sign(nx - cx) * r, by = cy + Math.sign(ny - cy) * r;
+    d += ` L ${ax} ${ay} Q ${cx} ${cy} ${bx} ${by}`;
+  }
+  const last = points[points.length - 1];
+  return `${d} L ${last[0]} ${last[1]}`;
+}
+
 function esc(text) {
   const div = document.createElement("div");
   div.textContent = text == null ? "" : String(text);
@@ -43,6 +83,20 @@ export default {
     // Wheel: scroll pans, Ctrl + wheel / pinch zooms around the pointer (spec 06 GUI-37).
     // Drawflow's own handler (zoom on Ctrl + wheel only) is switched off before start().
     editor.zoom_enter = () => {};
+    // Connector paths: Drawflow's curve, or right-angled (spec 15 §3.2). Drawflow calls this
+    // for every connector, also while one is being drawn; the bend of a connector is applied
+    // afterwards (see updateConnectionNodes below).
+    this.connectorStyle = (this.graph && this.graph.connector_style) || "curved";
+    const curve = editor.createCurvature.bind(editor);
+    editor.createCurvature = (sx, sy, ex, ey, curvature, type) =>
+      this.connectorStyle === "right_angled"
+        ? roundedPath(rightAnglePoints(sx, sy, ex, ey, 0.5))
+        : curve(sx, sy, ex, ey, curvature, type);
+    const update = editor.updateConnectionNodes.bind(editor);
+    editor.updateConnectionNodes = (id) => {
+      update(id);
+      this.applyBends(id);
+    };
     editor.start();
     this.$el.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
     this.$el.addEventListener("dragover", (e) => {
@@ -64,6 +118,7 @@ export default {
     this.selection = new Set(); // selected block ids (spec 15 §3.1); one block: Drawflow's too
     // Multi-select runs before Drawflow's own handlers (capture phase on the same element).
     this.$el.addEventListener("mousedown", (e) => this.onMouseDown(e), true);
+    this.$el.addEventListener("mousemove", (e) => this.onHoverConnector(e));
     this.$el.addEventListener("keydown", (e) => this.onKeyDown(e), true);
     if (this.graph) this.load_graph(this.graph);
 
@@ -148,8 +203,92 @@ export default {
       this.emitSelection();
     },
 
+    // ---- connector bends (spec 15 §3.2) -----------------------------------------------------
+
+    connectionSvg(c) {
+      const src = this.byBlock[c.source_block];
+      const dst = this.byBlock[c.target_block];
+      if (!src || !dst) return null;
+      const out = src.spec.outputs.findIndex((p) => p.name === c.source_port);
+      const inp = dst.spec.inputs.findIndex((p) => p.name === c.target_port);
+      return this.$el.querySelector(
+        `svg.connection.node_in_node-${dst.nid}.node_out_node-${src.nid}.output_${out + 1}.input_${inp + 1}`,
+      );
+    },
+
+    applyBends(id) {
+      // Redraw the right-angled connectors of node `id` (e.g. "node-5") with their own bend.
+      if (this.connectorStyle !== "right_angled") return;
+      const nid = String(id).replace("node-", "");
+      this.$el
+        .querySelectorAll(`svg.connection.node_in_node-${nid}, svg.connection.node_out_node-${nid}`)
+        .forEach((svg) => this.drawBend(svg));
+    },
+
+    drawBend(svg) {
+      const path = svg.querySelector(".main-path");
+      if (!path || svg.dataset.bend === undefined) return;
+      const n = numbers(path.getAttribute("d"));
+      if (n.length < 4) return;
+      const [sx, sy] = n, [ex, ey] = n.slice(-2);
+      path.setAttribute("d", roundedPath(rightAnglePoints(sx, sy, ex, ey, Number(svg.dataset.bend))));
+    },
+
+    bendHandle(e) {
+      // The connector whose vertical part is under the pointer, if it can be dragged.
+      if (this.connectorStyle !== "right_angled") return null;
+      const svg = e.target instanceof Element ? e.target.closest("svg.connection") : null;
+      const path = svg && svg.querySelector(".main-path");
+      if (!path) return null;
+      const n = numbers(path.getAttribute("d"));
+      const [sx, sy] = n, [ex, ey] = n.slice(-2);
+      if (ex - sx < 2 * STUB) return null; // backward connectors are automatic
+      const bend = svg.dataset.bend === undefined ? 0.5 : Number(svg.dataset.bend);
+      const p = this.toCanvas(e.clientX, e.clientY);
+      const x = sx + bend * (ex - sx);
+      if (Math.abs(p.x - x) > 6 / this.editor.zoom + 2) return null;
+      return { svg, path, sx, sy, ex, ey };
+    },
+
+    onHoverConnector(e) {
+      const handle = e.buttons === 0 ? this.bendHandle(e) : null;
+      this.$el.querySelectorAll("svg.connection .main-path.apb-bendable")
+        .forEach((el) => { if (!handle || el !== handle.path) el.classList.remove("apb-bendable"); });
+      if (handle) handle.path.classList.add("apb-bendable");
+    },
+
+    dragBend(e, h) {
+      const move = (ev) => {
+        const p = this.toCanvas(ev.clientX, ev.clientY);
+        const bend = Math.min(0.95, Math.max(0.05, (p.x - h.sx) / (h.ex - h.sx)));
+        h.svg.dataset.bend = String(bend);
+        this.drawBend(h.svg);
+      };
+      const up = () => {
+        document.removeEventListener("mousemove", move);
+        document.removeEventListener("mouseup", up);
+        if (h.svg.dataset.bend === undefined) return;
+        const info = this.describe({
+          output_id: [...h.svg.classList].find((c) => c.startsWith("node_out_node-")).slice(14),
+          input_id: [...h.svg.classList].find((c) => c.startsWith("node_in_node-")).slice(13),
+          output_class: [...h.svg.classList].find((c) => c.startsWith("output_")),
+          input_class: [...h.svg.classList].find((c) => c.startsWith("input_")),
+        });
+        this.$emit("connection_bent", { ...info, bend: Number(h.svg.dataset.bend) });
+      };
+      document.addEventListener("mousemove", move);
+      document.addEventListener("mouseup", up);
+    },
+
     onMouseDown(e) {
       if (e.button !== 0) return;
+      const handle = !e.ctrlKey && !e.shiftKey ? this.bendHandle(e) : null;
+      if (handle) {
+        e.stopPropagation(); // drag the vertical part instead of selecting the connector
+        e.preventDefault();
+        this.dragBend(e, handle);
+        return;
+      }
       const blockId = this.blockOf(e.target);
       const onPort = e.target instanceof Element && e.target.closest(".input, .output");
       if (blockId && (e.ctrlKey || e.metaKey) && !onPort) {
@@ -323,11 +462,21 @@ export default {
       const inp = dst.spec.inputs.findIndex((p) => p.name === c.target_port);
       if (out < 0 || inp < 0) return;
       this.editor.addConnection(src.nid, dst.nid, `output_${out + 1}`, `input_${inp + 1}`);
+      if (c.bend != null) {
+        const svg = this.connectionSvg(c);
+        if (svg) svg.dataset.bend = String(c.bend);
+      }
     },
 
     // ---- methods called from Python ------------------------------------------------------
 
+    set_connector_style(style) {
+      this.connectorStyle = style;
+      this.refresh_connections();
+    },
+
     load_graph(graph) {
+      this.connectorStyle = graph.connector_style || "curved";
       this.quiet(() => {
         this.editor.clear();
         this.byBlock = {};

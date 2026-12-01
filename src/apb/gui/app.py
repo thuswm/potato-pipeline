@@ -201,6 +201,7 @@ class EditorPage:
         self.canvas.on_event("block_dropped", self._on_dropped)
         self.canvas.on_event("selection_changed", self._on_selection)
         self.canvas.on_event("blocks_moved", self._on_blocks_moved)
+        self.canvas.on_event("connection_bent", self._on_bent)
         self.canvas.on_event("delete_requested", self._on_delete_requested)
         self.canvas.on_event("block_selected", self._on_selected)
         self.canvas.on_event("block_removed", self._on_removed)
@@ -1145,6 +1146,19 @@ class EditorPage:
         self._show_panel()
         self._show_preview()
 
+    def _on_bent(self, p: Payload) -> None:
+        """The vertical part of a right-angled connector was dragged (spec 15 §3.2)."""
+        try:
+            key = ConnectionKey(
+                str(p["source_block"]),
+                str(p["source_port"]),
+                str(p["target_block"]),
+                str(p["target_port"]),
+            )
+            self.state.set_bend(key, float(p["bend"]))
+        except (EditError, KeyError, TypeError, ValueError):
+            return
+
     def _on_blocks_moved(self, p: Payload) -> None:
         for move in p.get("moves") or []:
             self.state.move_block(str(move["id"]), float(move["x"]), float(move["y"]))
@@ -1344,6 +1358,15 @@ class EditorPage:
                 .props("dense outlined")
                 .classes("w-full")
             )
+            connectors = (
+                ui.select(
+                    {"right_angled": "Right-angled", "curved": "Curved"},
+                    value=pipeline.settings.connector_style,
+                    label="Connectors",
+                )
+                .props("dense outlined")
+                .classes("w-full apb-connector-style")
+            )
             title = (
                 ui.input("Title", value=pipeline.metadata.title)
                 .props("dense outlined")
@@ -1381,7 +1404,11 @@ class EditorPage:
             except (json.JSONDecodeError, TypeError):
                 variables[name] = text
         self.state.set_variables(variables)
+        style = connectors.value if connectors.value in ("curved", "right_angled") else "curved"
+        if style != pipeline.settings.connector_style:
+            self.canvas.set_connector_style(style)
         self.state.set_settings(
+            connector_style=style,
             default_unit_system=UnitSystem(unit.value),
             title=title.value or "",
             author=author.value or "",

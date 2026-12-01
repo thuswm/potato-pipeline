@@ -18,7 +18,14 @@ a minor release may break pipeline files; such changes are listed under **Breaki
 - Select several blocks: Ctrl+click, Shift+drag a box, Ctrl+A; move them together; Delete
   removes them after asking. The panel lists the selected blocks.
 
+- Right-angled connectors (*Pipeline › Variables and settings… › Connectors*); drag the
+  vertical part of a connector sideways to move it. New pipelines start right-angled,
+  existing ones keep their curved connectors until changed.
+
 ### Changed
+- **Pipeline file format 2** (`schema_version`): files of earlier versions open as before
+  and are saved as version 2; 0.4.0 and earlier refuse version 2 files with "made with a
+  newer Potato Pipeline; please update".
 - *Figures* and *Checks* blocks have their own header colour (light violet, light teal)
   instead of white.
 

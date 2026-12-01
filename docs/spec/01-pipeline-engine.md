@@ -130,6 +130,11 @@ a deleted report makes them `stale`.
 JSON is chosen over YAML: native in browser and Python stdlib, unambiguous, diff-friendly when
 pretty-printed with a fixed key order.
 
+**Schema 2 (round 9, spec 15 §3.3.6):** `schema_version` is 2; `settings.connector_style`
+(`curved` | `right_angled`), `bend` on a connection (only written when set) and a top-level
+`groups` list are layout only; the engine ignores them. Files of schema 1 are read and
+written as 2.
+
 ### 3.6 Command line (Typer)
 
 ```

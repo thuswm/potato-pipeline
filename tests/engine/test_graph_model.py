@@ -125,8 +125,9 @@ def test_save_and_load_roundtrip(tmp_path, registry):
     raw = path.read_bytes()
     assert b"\r\n" not in raw
     data = json.loads(raw.decode("utf-8"))
-    assert data["schema_version"] == 1
+    assert data["schema_version"] == 2
     assert data["connections"][0]["source"] == {"block": "a", "port": "table"}
+    assert "bend" not in data["connections"][0]  # written only when set
     assert load_pipeline(path) == p
 
 
@@ -137,7 +138,28 @@ def test_unknown_keys_in_file_are_rejected():
 
 def test_file_from_newer_tool_gets_clear_message():
     with pytest.raises(ValueError, match=r"newer Potato Pipeline.*please update"):
-        PipelineModel.from_json('{"schema_version": 2, "blocks": []}')
+        PipelineModel.from_json('{"schema_version": 3, "blocks": []}')
+
+
+def test_schema_1_files_are_read_and_upgraded():
+    """Spec 15 §3.3.6: a file of 0.4.0 or older loads; it is written as schema 2."""
+    p = PipelineModel.from_json('{"schema_version": 1, "blocks": []}')
+    assert p.schema_version == 2
+    assert p.settings.connector_style == "curved"  # old files keep their connectors
+    assert json.loads(p.to_json())["schema_version"] == 2
+
+
+def test_connector_bend_is_saved_and_checked():
+    p = PipelineModel()
+    p.add_block("test.source", block_id="a")
+    p.add_block("test.scale", block_id="b")
+    p.connect("a.table", "b.table").bend = 0.3
+    data = json.loads(p.to_json())
+    assert data["connections"][0]["bend"] == 0.3
+    assert PipelineModel.from_json(p.to_json()).connections[0].bend == 0.3
+    data["connections"][0]["bend"] = 1.5
+    with pytest.raises(ValueError, match="less than or equal to 1"):
+        PipelineModel.model_validate(data)
 
 
 # ---- variables --------------------------------------------------------------------------

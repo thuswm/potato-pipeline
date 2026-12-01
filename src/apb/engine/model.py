@@ -7,11 +7,20 @@ import uuid
 from pathlib import Path
 from typing import Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+)
 
 from apb.units import UnitSystem
 
-SCHEMA_VERSION: Final = 1
+#: Version of the file layout (spec 12 §3.4). 2 (round 9): groups, connector bends and the
+#: connector style (spec 15 §3.3.6); files of version 1 are read and written as 2.
+SCHEMA_VERSION: Final = 2
 PIPELINE_SUFFIX: Final = ".apb.json"
 
 
@@ -57,6 +66,21 @@ class Connection(_Model):
     name: str = Field(
         default="", description="Name of the value at a multiple input, e.g. a report item"
     )
+    bend: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Layout only: position of the vertical part of a right-angled connector, "
+        "as a fraction of the way from the output to the input (None: half way; spec 15 §3.2)",
+    )
+
+    @model_serializer(mode="wrap")
+    def _drop_default_bend(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave ``bend`` out of the file while it is not set (short, diff-friendly files)."""
+        data: dict[str, Any] = handler(self)
+        if data.get("bend") is None:
+            data.pop("bend", None)
+        return data
 
 
 class PipelineMetadata(_Model):
@@ -72,12 +96,17 @@ class PipelineSettings(_Model):
     """Pipeline-wide settings."""
 
     default_unit_system: UnitSystem = UnitSystem.SI_MM
+    connector_style: Literal["curved", "right_angled"] = Field(
+        default="curved",
+        description="How connectors are drawn (layout only; spec 15 §3.2). Files without it "
+        "keep curved connectors; new pipelines of the GUI start right-angled.",
+    )
 
 
 class PipelineModel(_Model):
     """A complete pipeline: blocks, connections, variables and settings."""
 
-    schema_version: Literal[1] = SCHEMA_VERSION
+    schema_version: int = SCHEMA_VERSION
     metadata: PipelineMetadata = Field(default_factory=PipelineMetadata)
     settings: PipelineSettings = Field(default_factory=PipelineSettings)
     variables: dict[str, Any] = Field(default_factory=dict)
@@ -90,14 +119,19 @@ class PipelineModel(_Model):
     @field_validator("schema_version", mode="before")
     @classmethod
     def _known_schema(cls, value: Any) -> Any:
-        """Refuse files written by a newer tool with a clear message (spec 12 §3.4)."""
-        if isinstance(value, int) and not isinstance(value, bool) and value > SCHEMA_VERSION:
+        """Refuse files written by a newer tool with a clear message (spec 12 §3.4).
+
+        Older layouts are read and upgraded: the returned version is always the current one.
+        """
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            raise ValueError(f"unknown file schema {value!r}")
+        if value > SCHEMA_VERSION:
             msg = (
                 f"made with a newer Potato Pipeline (file schema {value}, this version reads "
                 f"schema {SCHEMA_VERSION}); please update"
             )
             raise ValueError(msg)
-        return value
+        return SCHEMA_VERSION
 
     def block(self, block_id: str) -> BlockInstance:
         """Return the block instance with the given ID.

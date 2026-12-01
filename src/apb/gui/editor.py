@@ -82,6 +82,7 @@ class EditorState:
         """
         self.registry = registry
         self.pipeline = PipelineModel()
+        self.pipeline.settings.connector_style = "right_angled"  # a new pipeline (spec 15 §5)
         self.path: Path | None = None
         self.dirty = False
         self._listeners: list[Callable[[], None]] = []
@@ -111,6 +112,7 @@ class EditorState:
     def new(self) -> None:
         """Start a new, empty pipeline."""
         self.pipeline = PipelineModel()
+        self.pipeline.settings.connector_style = "right_angled"  # spec 15 §5, question 1
         self.path = None
         self.dirty = False
         self._notify()
@@ -274,13 +276,33 @@ class EditorState:
         ]
 
     @staticmethod
-    def _conn_spec(c: Connection) -> dict[str, str]:
+    def _conn_spec(c: Connection) -> dict[str, Any]:
         return {
             "source_block": c.source.block,
             "source_port": c.source.port,
             "target_block": c.target.block,
             "target_port": c.target.port,
+            "bend": c.bend,
         }
+
+    def set_bend(self, key: ConnectionKey, bend: float | None) -> None:
+        """Set where the vertical part of a right-angled connector runs (spec 15 §3.2).
+
+        Args:
+            key: The connector.
+            bend: Fraction of the way from the output to the input, kept within 0.05 … 0.95;
+                ``None``: half way.
+
+        Raises:
+            EditError: If there is no such connector.
+        """
+        conn = next((c for c in self.pipeline.connections if ConnectionKey.of(c) == key), None)
+        if conn is None:
+            raise EditError("Unknown connector")
+        value = None if bend is None else round(min(0.95, max(0.05, float(bend))), 4)
+        if conn.bend != value:
+            conn.bend = value
+            self._changed()
 
     def set_variables(self, variables: dict[str, Any]) -> None:
         """Replace the pipeline variables."""
@@ -616,4 +638,5 @@ class EditorState:
         return {
             "nodes": [self.node_spec(b) for b in self.pipeline.blocks],
             "connections": [self._conn_spec(c) for c in self.pipeline.connections],
+            "connector_style": self.pipeline.settings.connector_style,
         }
