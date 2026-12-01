@@ -1,6 +1,6 @@
 # PLAN — round 8 (2026-11-28)
 
-Status: **approved 2026-11-28**, in progress. Completed plans are archived in `docs/plans/`.
+Status: **approved 2026-11-28**, **done 2026-12-01** (released 0.4.0). Completed plans are archived in `docs/plans/`.
 
 Release at the end of the round: **0.4.0** (spec 12).
 
@@ -74,7 +74,7 @@ Example data: `modal.h5` (CQUAD4, CBUSH, RBE2, SPC, eigenvectors), `global_loads
       `[fem]` install command, and the note on software rendering (`vtk-osmesa`) for PCs
       without usable OpenGL. The prototype script `tools/prototypes/femview_render.py` is
       removed.
-- [ ] 12. **Release 0.4.0:** CI on `test/round-8`, Windows test by the user (checklist
+- [x] 12. **Release 0.4.0:** (CI run 46146752460 green; Windows test passed 2026-12-01) CI on `test/round-8`, Windows test by the user (checklist
       written here before the test: install with `[fem]`, the test case images, *Set
       view…*, install without `[fem]`), changelog, version, tag, push to `main`, GitHub
       release, test branch deleted (by the user).
