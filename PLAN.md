@@ -85,6 +85,56 @@ Each step starts with its spec change (first proposal, user reviews), then code 
       `[fem]` notice, library, multi-select, connectors, groups), changelog, version, tag,
       push to `main`, GitHub release, test branch deleted (by the user).
 
+### Windows test of round 9 (user, on branch `test/round-9`)
+
+Download the branch (*Code > Download ZIP* of `test/round-9`) and unpack it **twice**, into
+two new folders, e.g. `C:\work\potato-a` and `C:\work\potato-b`.
+
+**A. `install.bat` with `--fem`** (in `potato-a`):
+
+1. Open cmd in **another** folder (e.g. `C:\`), run `C:\work\potato-a\install.bat --fem`.
+   It shows `C:\work\potato-a\.venv (new)`, the Python it found and "FE view [fem]: yes",
+   and asks *Continue? [Y/N]*. Answer **N**: "Cancelled. Nothing was changed", no `.venv`.
+2. Run it again, answer **Y**: it installs, shows `apb --version` (0.5.0.dev0) and how to
+   start. `C:\.venv` must not exist.
+3. Copy `install.bat` alone into an empty folder and double-click it: "not in a Potato
+   Pipeline folder … Nothing was changed", the window waits for a key.
+4. Double-click `apb-gui.bat` in `potato-a`: the tool opens. Also drag
+   `examples\test_case.apb.json` onto `apb-gui.bat`: the test case opens.
+
+**B. The test case (in the tool from A):**
+
+5. The canvas shows right-angled connectors and two group blocks, *Fastener check* and
+   *FE figures*, with labelled ports ("Global margins › margins" …). *Run*: everything,
+   the group blocks included, turns green.
+6. Double-click *FE figures*: its four FE views, stubs "from Modal analysis › HDF5
+   results" / "to Test case report › Items", the path bar *Pipeline › FE figures*. Select
+   *Main mode T1*: the panel and preview work as before. Esc: back, zoom as before.
+7. Drag the vertical part of a connector sideways (the pointer becomes ↔ over it); *File >
+   Save*, reopen: it stays.
+
+**C. Block library, selecting, groups** (*File > New*, or `examples\fastener_loads.apb.json`):
+
+8. Library entries look like small blocks in their category colours; *Collapse all* /
+   *Expand all* (icons next to "Block library"); drag *Read CSV* onto the canvas: it lands
+   where dropped.
+9. Ctrl+click three blocks (or Shift+drag a box around them): "3 blocks selected"; drag one:
+   all three move. *Group*, name it: one group block. Double-click, Esc, *Ungroup*: the three
+   blocks are back with their connectors.
+10. Drop a connector from an output onto a group block: a menu lists the free inputs inside.
+11. Select two blocks and press Delete: it asks first.
+
+**D. Without `[fem]`** (in `potato-b`):
+
+12. Run `install.bat` (no `--fem`), answer Y. Start with `apb-gui.bat` and open the test
+    case: a dialog "FE view not installed" with the command, which starts with the full path
+    of `potato-b\.venv\Scripts\python.exe`; *Copy* works. Open the test case again (*File >
+    Open recent*): no dialog this time. The library shows *FE view* with "[fem]".
+13. Paste the copied command into a cmd window **in any folder**: it installs PyVista.
+    Restart the tool: *Run* now also draws the FE views.
+
+Report back what differs. Then delete both folders.
+
 ## Moved out (proposal for the next rounds)
 
 - **Round 10 (0.6.0) — FE view:**
