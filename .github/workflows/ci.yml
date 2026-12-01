@@ -45,3 +45,31 @@ jobs:
       - run: uv run mypy src
       - run: uv run pytest
 
+
+  # install.bat (spec 14 §3.12): installs next to itself when called from another folder,
+  # and a copy of it alone in an empty folder stops without creating anything.
+  windows-install:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install.bat from another folder
+        shell: pwsh
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          & "$env:GITHUB_WORKSPACE\install.bat" --yes
+          if ($LASTEXITCODE -ne 0) { throw "install.bat failed: $LASTEXITCODE" }
+          if (Test-Path "$env:RUNNER_TEMP\.venv") { throw ".venv created in the current folder" }
+          & "$env:GITHUB_WORKSPACE\.venv\Scripts\apb.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "apb --version failed" }
+      - name: install.bat alone changes nothing
+        shell: pwsh
+        run: |
+          $lonely = New-Item -ItemType Directory "$env:RUNNER_TEMP\lonely"
+          Copy-Item "$env:GITHUB_WORKSPACE\install.bat" $lonely
+          & "$lonely\install.bat" --yes
+          if ($LASTEXITCODE -ne 1) { throw "expected exit code 1, got $LASTEXITCODE" }
+          if (Test-Path "$lonely\.venv") { throw ".venv created next to a lonely install.bat" }
+          $global:LASTEXITCODE = 0

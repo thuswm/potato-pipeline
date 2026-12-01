@@ -31,7 +31,7 @@ Each step starts with its spec change (first proposal, user reviews), then code 
         `.venv\Scripts\apb gui …`).
 - [x] 2. **Code and README** for step 1. Tests: message text with the interpreter path,
       notice on opening (browser test, `[fem]` hidden by a test switch).
-- [ ] 3. **`install.bat`** in the repository root: finds Python 3.12+ (`python`, else
+- [x] 3. **`install.bat`** in the repository root: finds Python 3.12+ (`python`, else
       `py -3`), creates `.venv`, installs the tool, `install.bat --fem` also installs `[fem]`;
       ends by printing how to start the tool. Plus `apb-gui.bat` to start the GUI without
       activating. CI: the Windows job runs `install.bat` (without `--fem`) and

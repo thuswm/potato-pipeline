@@ -7,6 +7,19 @@ a minor release may break pipeline files; such changes are listed under **Breaki
 
 ## [Unreleased]
 
+### Added
+- Windows: `install.bat` installs the tool into `.venv` next to itself (`--fem` adds the FE
+  view), after showing where and with which Python and asking; `apb-gui.bat` starts it.
+- Opening a pipeline with FE views while `[fem]` is missing shows, once per session, the
+  command that adds it, with a *Copy* button; the block library marks the FE view "[fem]".
+
+### Fixed
+- The "FE view needs [fem]" message gave a command that does not work (the package is not
+  on PyPI). It now names the tool's own Python, so it works from any folder without
+  activating: `"…\.venv\Scripts\python.exe" -m pip install "pyvista>=0.49.3"`.
+- README: installing with or without the FE view is part of the numbered steps; Windows
+  shows the commands with and without activating the environment.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added
