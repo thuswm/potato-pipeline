@@ -107,6 +107,12 @@ def page(server: str):
         pg.goto(server)
         pg.wait_for_selector(".drawflow-node")
         pg.wait_for_timeout(500)  # connection redraw + fit
+        # Without [fem] (CI on Python 3.13) the test case opens with the notice of spec 14
+        # §3.12; close it, as a user would.
+        notice = pg.locator(".apb-fem-notice")
+        if notice.count():
+            notice.get_by_role("button", name="Close").click()
+            notice.wait_for(state="hidden")
         yield pg
         assert errors == [], errors
         browser.close()
