@@ -96,3 +96,41 @@ def test_set_view_dialog_stores_the_browser_camera(page, workdir: Path):  # noqa
     # from above, then turned: the camera is above the model but no longer straight above
     assert camera["position"][2] > camera["focal_point"][2]
     assert abs(camera["view_up"][2]) > 0.01
+
+
+def test_without_fem_a_notice_says_once_how_to_install(workdir: Path):  # noqa: F811
+    """Spec 14 §3.12: notice with the command on opening (once per session), library mark."""
+    from playwright import sync_api
+
+    from apb.femview.install import TEST_NO_FEM
+    from tests.gui.test_browser import launch_gui
+
+    url = launch_gui(workdir, "test_case.apb.json", {TEST_NO_FEM: "1"})
+    try:
+        with sync_api.sync_playwright() as p:
+            try:
+                browser = p.chromium.launch()
+            except Exception as exc:  # browser not installed
+                pytest.skip(f"Playwright browser not available: {exc}")
+            pg = browser.new_page(viewport={"width": 1500, "height": 900})
+            pg.goto(url)
+            notice = pg.locator(".apb-fem-notice")
+            expect(notice).to_be_visible(timeout=15000)
+            command = notice.locator(".apb-fem-command").inner_text()
+            assert '-m pip install "pyvista' in command
+            assert command.startswith('"')
+            expect(notice.get_by_role("button", name="Copy")).to_be_visible()
+            notice.get_by_role("button", name="Close").click()
+            expect(notice).to_be_hidden()
+            entry = pg.locator(".q-drawer .q-item", has_text="FE view").first
+            expect(entry.locator(".apb-missing-extra")).to_have_text("[fem]")
+
+            # Once per session: opening the page again does not show it again.
+            pg.reload()
+            pg.wait_for_selector(".drawflow-node")
+            pg.wait_for_timeout(1000)
+            expect(pg.locator(".apb-fem-notice")).to_have_count(0)
+            browser.close()
+    finally:
+        url.proc.terminate()
+        url.proc.wait(timeout=10)

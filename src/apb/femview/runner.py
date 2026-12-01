@@ -7,13 +7,13 @@ does not import PyVista.
 
 from __future__ import annotations
 
-import importlib.util
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from apb.femview.render_job import EXIT_INPUT, EXIT_NO_FEM, EXIT_OK, NO_FEM_MESSAGE, Job, JobResult
+from apb.femview.install import have_fem, no_fem_message
+from apb.femview.render_job import EXIT_INPUT, EXIT_NO_FEM, EXIT_OK, Job, JobResult
 
 #: Time limit for one image in seconds (spec 14 open question 7: fixed for now).
 TIME_LIMIT_S = 120.0
@@ -52,11 +52,6 @@ class Rendered:
     log: str
 
 
-def have_fem() -> bool:
-    """True when PyVista (the optional part ``[fem]``) is installed."""
-    return importlib.util.find_spec("pyvista") is not None
-
-
 def render_in_child(job: Job, folder: Path, time_limit: float = TIME_LIMIT_S) -> Rendered:
     """Draw the job's image in a child process.
 
@@ -76,7 +71,7 @@ def render_in_child(job: Job, folder: Path, time_limit: float = TIME_LIMIT_S) ->
             time limit).
     """
     if not have_fem():
-        raise RenderError(NO_FEM_MESSAGE)
+        raise RenderError(no_fem_message())
     folder.mkdir(parents=True, exist_ok=True)
     png = _inside(folder, job.png)
     result_file = _inside(folder, job.result)
@@ -110,7 +105,7 @@ def render_in_child(job: Job, folder: Path, time_limit: float = TIME_LIMIT_S) ->
     if code == EXIT_INPUT:
         raise RenderError(last or "The FE view job was not valid.", log)
     if code == EXIT_NO_FEM:
-        raise RenderError(NO_FEM_MESSAGE, log)
+        raise RenderError(no_fem_message(), log)
     if code == 1 and "Traceback" in log:  # an unexpected Python error, not a crash
         raise RenderError(f"The FE view failed: {last}", log)
     raise RenderError(CRASH_MESSAGE.format(code=_code_text(code)), log)

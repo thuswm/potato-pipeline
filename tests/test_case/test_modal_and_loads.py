@@ -303,5 +303,5 @@ def test_without_fem_only_the_fe_views_and_the_report_fail(tmp_path, monkeypatch
     views = {"model_view", "mode_t1_view", "mode_t2_view", "global_view"}
     assert views <= failed
     assert failed - views <= {"report"}  # the report needs the images
-    assert 'pip install "analysis-pipeline-builder[fem]"' in result.results["model_view"].error
+    assert '-m pip install "pyvista' in result.results["model_view"].error
     assert result.output("req", "status") == "PASS"

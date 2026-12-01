@@ -34,6 +34,7 @@ from apb.engine.graph import ValidationIssue, prepare
 from apb.engine.registry import BlockRegistry, default_registry
 from apb.engine.store import StoreError, format_size
 from apb.engine.variables import VariableError, resolve
+from apb.femview.install import install_command, no_fem_message
 from apb.gui import h5viewer, launcher, recent
 from apb.gui.analysis_panel import AnalysisPanel
 from apb.gui.canvas import NodeCanvas, Payload, add_canvas_css
@@ -53,6 +54,9 @@ from apb.gui.user_settings import UserSettingsDialog
 from apb.units import Quantity, UnitSystem
 
 LIVE_PREVIEW_DELAY_S = 0.5
+
+#: The missing-[fem] notice was shown in this session (spec 14 §3.12).
+_FEM_NOTICE_SHOWN = False
 """Delay after the last change before a live preview run (spec 13 §3.5)."""
 
 HEADER_HEIGHT = 52
@@ -279,10 +283,22 @@ class EditorPage:
                             .props("dense clickable")
                             .classes("text-sm rounded")
                         )
-                        with item:
+                        missing = cls.missing_extra()
+                        with item, ui.row().classes("w-full items-center no-wrap gap-1"):
                             ui.label(cls.title)
-                        if cls.description:
-                            item.tooltip(cls.description)
+                            if missing:
+                                ui.space()
+                                ui.label(f"[{missing}]").classes(
+                                    "text-xs text-amber-700 apb-missing-extra"
+                                )
+                        tip = cls.description
+                        if missing:
+                            tip += (
+                                " Not installed on this computer: select the block to see how "
+                                "to add it."
+                            )
+                        if tip:
+                            item.tooltip(tip.strip())
                         text = f"{cls.title} {cls.type_id} {cls.description} {category}".lower()
                         entries.append((item, text))
                         texts.append(text)
@@ -1420,8 +1436,41 @@ class EditorPage:
                 position="top",
                 timeout=8000,
             )
+        if FemView.type_id in kinds and FemView.missing_extra():
+            self._fem_notice()
         if redraw:
             self._after_load()
+
+    def _fem_notice(self) -> None:
+        """Say once per session that FE views need ``[fem]``, with the command (spec 14 §3.12)."""
+        global _FEM_NOTICE_SHOWN  # one notice per tool start
+        if _FEM_NOTICE_SHOWN:
+            return
+        _FEM_NOTICE_SHOWN = True
+        command = install_command()
+
+        def copy() -> None:
+            ui.clipboard.write(command)
+            ui.notify("Command copied", position="bottom-right")
+
+        with ui.dialog() as dialog, ui.card().classes("w-[44rem] max-w-full apb-fem-notice"):
+            ui.label("FE view not installed").classes("text-base font-medium")
+            ui.label(
+                "This pipeline has FE view blocks. "
+                + no_fem_message().removesuffix(command).strip()
+            ).classes("text-sm")
+            with ui.row().classes("w-full items-center no-wrap gap-2"):
+                ui.label(command).classes(
+                    "grow font-mono text-xs bg-slate-100 rounded p-2 break-all apb-fem-command"
+                )
+                ui.button("Copy", icon="content_copy", on_click=copy).props("flat dense")
+            ui.label(
+                "The other blocks work without it; the FE views and what uses their images "
+                "stop with this message."
+            ).classes("text-xs text-slate-500")
+            with ui.row().classes("w-full justify-end"):
+                ui.button("Close", on_click=dialog.close).props("flat")
+        dialog.open()
 
     def _after_load(self) -> None:
         self.selected = None

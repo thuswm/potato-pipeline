@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from apb.femview import runner
+from apb.femview.install import no_fem_message
 from apb.femview.render_job import (
     EXIT_INPUT,
-    NO_FEM_MESSAGE,
     InputError,
     Job,
     fill_title,
@@ -59,8 +59,7 @@ def test_without_fem_no_child_is_started(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(runner, "have_fem", lambda: False)
     with pytest.raises(RenderError) as err:
         render_in_child(Job(h5=str(MODAL_H5), png="v.png", result="r.json"), tmp_path)
-    assert str(err.value) == NO_FEM_MESSAGE
-    assert "[fem]" in NO_FEM_MESSAGE
+    assert str(err.value) == no_fem_message()
     assert not (tmp_path / "job.json").exists()
 
 

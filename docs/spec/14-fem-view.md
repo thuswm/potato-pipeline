@@ -291,6 +291,112 @@ other figure. No matplotlib figure is created.
 > python -m pip install --extra-index-url https://wheels.vtk.org vtk-osmesa
 > ```
 
+### 3.12 Installing and the missing `[fem]` (round 9, reviewed 2026-12-01)
+
+From the user's test of 0.4.0 (2026-12-01): the install of `[fem]` is hard to find in the
+README, and the tool must say how to add it. Found while reading the notes: the message of
+§3.9 says `pip install "analysis-pipeline-builder[fem]"`, which **fails**, since the
+package is not on PyPI.
+
+**1. The message** (block error, exit 4, panel hint):
+
+> The FE view needs the optional part [fem] (PyVista/VTK, about 800 MB), which is not
+> installed. Install it with this command, then restart the tool:
+>
+> `"C:\work\potato\.venv\Scripts\python.exe" -m pip install "pyvista>=0.49.3"`
+
+- The path is `sys.executable` of the running tool, so the command works from any folder
+  and with or without an activated environment, and installs into the right environment.
+- It installs `pyvista` directly (all that `[fem]` adds) instead of `".[fem]"`, which only
+  works inside the downloaded folder. The version bound is read from the package's own
+  metadata (`importlib.metadata.requires`, the `extra == "fem"` entry), so it follows
+  `pyproject.toml`; if the metadata is unreadable, plain `pyvista`.
+- Quoted on Windows and on Linux (paths with spaces).
+
+**2. A notice when a pipeline is opened.** If the opened pipeline (or the example) has an
+FE view block and PyVista is missing, a dialog says so **once per session** (the first
+pipeline with an FE view opened after starting the tool; decided 2026-12-01): the message above,
+the command in a box with a **Copy** button, and *Close*. Nothing else changes; the
+pipeline opens and the other blocks run.
+
+**3. In the block library** the *FE view* entry gets a small "[fem]" mark when PyVista is
+missing, and its tooltip ends with "Not installed on this computer: select the block to
+see how to add it."
+
+**4. README, installation section** (replaces the text of §3.11):
+
+- Step 3 gets the choice: `python -m pip install .` (without FE view) or
+  `python -m pip install ".[fem]"` (with FE view, about 800 MB more). It is in the numbered
+  steps, not only in its own section.
+- Windows shows both ways side by side: **with activating** (as today) and **without**:
+
+  ```bat
+  python -m venv .venv
+  .venv\Scripts\python -m pip install ".[fem]"
+  .venv\Scripts\apb gui examples\test_case.apb.json
+  ```
+
+- A first line: "On Windows, `install.bat` does all of this" (point 5).
+- The section *FE view (optional)* stays for adding it later (the command of point 1, with
+  `python` of the activated environment) and for the note on software rendering.
+
+**5. `install.bat`** (repository root, Windows, cmd):
+
+```
+install.bat            the tool, without FE view
+install.bat --fem      the tool with FE view ([fem])
+install.bat --yes      no question (used by CI); combines with --fem
+```
+
+**Where it installs.** Always in the folder the script is in (`%~dp0`), never in the
+current folder of the terminal: double-clicking it in Explorer or calling it from any
+folder gives the same result. It writes only `.venv` in that folder.
+
+**Safeguards** (decided 2026-12-01):
+
+- **It checks that it is in a Potato Pipeline folder:** if `pyproject.toml` (with
+  `name = "analysis-pipeline-builder"`) is not next to the script, e.g. the `.bat` was
+  copied somewhere on its own, it stops with a message and changes nothing.
+- **It shows what it will do and asks first:**
+
+  ```
+  Potato Pipeline will be installed in:
+    C:\work\potato\.venv   (new)          or   (exists, will be updated)
+  Python: C:\Python312\python.exe (3.12.8)
+  FE view [fem]: yes
+  Continue? [Y/N]
+  ```
+
+  Anything but Y ends it without changes. `--yes` skips the question.
+
+Steps:
+
+1. Finds Python 3.12 or later (done before the question, which names it): `python`, else
+   `py -3`; it checks the version (`sys.version_info >= (3, 12)`), so the Microsoft Store
+   placeholder `python` and old versions are skipped. None found: a message with the
+   python.org link, exit 1.
+2. Creates `.venv` next to the script if it does not exist (an existing one is reused, so
+   running it again after downloading a new version updates the install).
+3. `.venv\Scripts\python -m pip install --upgrade pip`, then `pip install "<folder>"` or
+   `pip install "<folder>[fem]"`, with the script's folder as a full path (not `.`). A failed step stops with its message and exit code.
+4. Ends with `apb --version` and how to start: `apb-gui.bat` or
+   `.venv\Scripts\apb gui examples\test_case.apb.json`, then waits for a key (also after
+   an error), so the window does not close when the script was double-clicked; `--yes`
+   skips the wait.
+
+**`apb-gui.bat`**: starts `apb gui %*` from the `.venv` next to the script (also `%~dp0`),
+so a pipeline file can be given or dropped on it; if `.venv` is missing it says to run `install.bat` first. The window stays
+open with `pause` only when the tool ended with an error, so the message can be read.
+
+No Linux script: the three Linux commands in the README are enough (decided 2026-12-01).
+
+**Tests.** Unit: the message holds `sys.executable` and the bound from the metadata.
+Browser: with PyVista hidden by a test switch (`APB_TEST_NO_FEM=1`, read only by
+`apb.femview.runner.have_fem()`), opening the test case shows the notice and *Copy* is there; the library
+entry has the mark. CI, Windows job: `install.bat --yes` called from another folder
+(checks that it installs next to itself), then `.venv\Scripts\apb --version`; a copy of
+`install.bat` alone in an empty folder stops without creating anything.
+
 ## 4. Out of scope (first version)
 
 Contours (FV-12, FV-13), several images per block, animation, picking, cutting planes,

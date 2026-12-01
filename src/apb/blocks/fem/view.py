@@ -20,6 +20,7 @@ from apb.engine.store import StoredFigure
 from apb.engine.types import Port, PortType
 from apb.femview.camera import STANDARD_VIEWS, Camera
 from apb.femview.groups import ImageOptions
+from apb.femview.install import have_fem
 from apb.femview.render_job import Job
 from apb.femview.runner import RenderError, render_in_child
 from apb.figures.size import CM_PER_INCH, DEFAULT_WIDTH_CM
@@ -192,6 +193,11 @@ class FemView(Block[FemViewParams]):
         "height_px",
         "width_cm",
     )
+
+    @classmethod
+    def missing_extra(cls) -> str | None:
+        """``"fem"`` when PyVista is not installed (spec 14 §3.12)."""
+        return None if have_fem() else "fem"
 
     def input_files(self, params: FemViewParams, ctx: RunContext) -> list[Path]:
         """The .h5 file: a changed file means a new image."""

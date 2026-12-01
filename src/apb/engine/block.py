@@ -209,6 +209,15 @@ class Block[P: BaseModel](ABC):
         return []
 
     @classmethod
+    def missing_extra(cls) -> str | None:
+        """Return the optional part this block needs if it is not installed, else ``None``.
+
+        E.g. ``"fem"`` for the FE view without PyVista; the library marks such blocks
+        (spec 14 §3.12). The default: the block needs no optional part.
+        """
+        return None
+
+    @classmethod
     def always_runs(cls, params: BaseModel | None) -> bool:
         """Return whether the block bypasses the cache and runs on every run.
 

@@ -45,8 +45,13 @@ class ServerUrl(str):
     proc: subprocess.Popen[bytes]
 
 
-def launch_gui(workdir: Path, pipeline: str | None) -> ServerUrl:
-    """Start ``apb gui`` on a free port (optionally with a pipeline) and wait until it answers."""
+def launch_gui(
+    workdir: Path, pipeline: str | None, extra_env: dict[str, str] | None = None
+) -> ServerUrl:
+    """Start ``apb gui`` on a free port (optionally with a pipeline) and wait until it answers.
+
+    ``extra_env`` adds environment variables, e.g. test switches.
+    """
     port = _free_port()
     command = [sys.executable, "-m", "apb.cli", "gui", "--no-browser", "--port", str(port)]
     if pipeline is not None:
@@ -59,7 +64,8 @@ def launch_gui(workdir: Path, pipeline: str | None) -> ServerUrl:
         # Without PYTEST_CURRENT_TEST, so that NiceGUI runs as a normal server.
         # Own config file: the tests never read or write the user's settings.
         env={k: v for k, v in os.environ.items() if not k.startswith("PYTEST")}
-        | {"PYTHONUTF8": "1", "APB_CONFIG": str(workdir.parent / "config.toml")},
+        | {"PYTHONUTF8": "1", "APB_CONFIG": str(workdir.parent / "config.toml")}
+        | (extra_env or {}),
     )
     url = ServerUrl(f"http://127.0.0.1:{port}/")
     url.proc = proc

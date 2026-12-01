@@ -12,6 +12,21 @@ Status: under development (see [`CHANGELOG.md`](CHANGELOG.md)). Specification:
 Potato Pipeline needs **Python 3.12 or later** and runs on Windows and Linux. The GUI opens
 in Chrome or Edge, or in a Firefox tab.
 
+### Windows: `install.bat`
+
+Install Python and get the code (steps 1 and 2 below), then double-click `install.bat` in
+the unpacked folder, or run it from a terminal:
+
+```bat
+install.bat            :: the tool, without the FE view block
+install.bat --fem      :: the tool with the FE view block (about 800 MB more)
+```
+
+It always installs into `.venv` in its own folder, whatever folder the terminal is in. It
+shows the folder, the Python it found and whether the FE view is included, and asks before
+it changes anything. Running it again after downloading a new version updates the install.
+Then start the tool with `apb-gui.bat` (double-click, or drop a pipeline file on it).
+
 ### With pip (no uv needed)
 
 1. Install Python 3.12 or later, e.g. from [python.org](https://www.python.org/downloads/).
@@ -19,73 +34,86 @@ in Chrome or Edge, or in a Firefox tab.
 2. Get the code: on GitHub, *Code > Download ZIP*, and unpack it. You can also use
    `git clone https://github.com/thuswm/potato-pipeline.git`. The download includes the
    examples.
-3. In the unpacked folder, create a virtual environment and install the tool into it:
+3. In the unpacked folder, create a virtual environment and install the tool into it.
+   Choose with or without the **FE view** block, which draws images of the FE model and
+   needs PyVista/VTK (about 800 MB, so it is optional):
 
-   Windows (PowerShell or cmd):
+   | | Install command |
+   |---|---|
+   | without FE view | `python -m pip install .` |
+   | with FE view | `python -m pip install ".[fem]"` |
+
+   Windows (PowerShell or cmd), **without activating** the environment (always calls the
+   `.venv`'s own Python, nothing else to remember):
+
+   ```bat
+   python -m venv .venv
+   .venv\Scripts\python -m pip install ".[fem]"
+   .venv\Scripts\apb gui examples\test_case.apb.json
+   ```
+
+   Windows, **with activating** (then `python` and `apb` mean the `.venv`'s, in this
+   terminal only):
 
    ```bat
    python -m venv .venv
    .venv\Scripts\activate
-   python -m pip install .
+   python -m pip install ".[fem]"
+   apb gui examples\test_case.apb.json
    ```
 
    If `python` is not found but the `py` launcher is installed (it comes with the
-   python.org installer), use `py -m venv .venv` for the first line.
-
-   If PowerShell refuses to run `activate`, use cmd instead, or allow local scripts once:
-   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+   python.org installer), use `py -m venv .venv` for the first line. If PowerShell refuses
+   to run `activate`, use the way without activating, or cmd.
 
    Linux:
 
    ```sh
    python3 -m venv .venv
-   source .venv/bin/activate
-   python -m pip install .
+   .venv/bin/python -m pip install ".[fem]"
+   .venv/bin/apb gui examples/test_case.apb.json
    ```
 
-4. Run it, while the virtual environment is active:
+   (or `source .venv/bin/activate` first, then `python -m pip …` and `apb …`).
 
-   ```sh
-   apb --version
-   apb gui examples/test_case.apb.json
-   ```
+   Leave out `[fem]` in these commands for the tool without FE view.
 
-   In a new terminal, activate the environment again first (`.venv\Scripts\activate`). You
-   can also call it without activating: `.venv\Scripts\apb gui …` (Windows) or
-   `.venv/bin/apb gui …` (Linux). `python -m apb …` works as well.
+4. Run it later: `.venv\Scripts\apb gui` (Windows), `.venv/bin/apb gui` (Linux), or
+   `apb gui` while the environment is active. `python -m apb …` works as well, and
+   `apb --version` shows the installed version.
 
 If git is installed, the tool alone, without the examples, can be installed straight from
 GitHub, a given release or the latest:
 
 ```sh
 python -m pip install git+https://github.com/thuswm/potato-pipeline@v0.1.0
-python -m pip install git+https://github.com/thuswm/potato-pipeline
-```
-
-To update, download the new version and run `python -m pip install .` again in the same
-environment.
-
-### FE view (optional)
-
-The *FE view* block draws images of the FE model (the model, deformed shapes, mode shapes)
-for the report. It needs PyVista/VTK, about 800 MB, so it is not installed by default. Add
-it with:
-
-```sh
-python -m pip install ".[fem]"            # in the downloaded folder
 python -m pip install "analysis-pipeline-builder[fem] @ git+https://github.com/thuswm/potato-pipeline"
 ```
 
-The example `examples/test_case.apb.json` uses it; without it, its FE view blocks (and so
-the report) stop with a message saying this command.
+To update, download the new version and run the install command of step 3 again in the
+same environment (or `install.bat` again).
+
+### Adding the FE view later
+
+If the tool is installed without it, the *FE view* block, the block library (an "[fem]"
+mark) and a notice when a pipeline with FE views is opened give the exact command, with the
+full path of the tool's Python, e.g.:
+
+```bat
+"C:\work\potato-pipeline\.venv\Scripts\python.exe" -m pip install "pyvista>=0.49.3"
+```
+
+It works from any folder, without activating. Restart the tool afterwards. The other
+blocks work without it; the example `examples/test_case.apb.json` uses FE views.
 
 **FE view without a graphics card.** On a virtual machine, a remote server or a PC without
 working OpenGL, drawing can fail with "no usable OpenGL on this computer". Replace VTK with
-its software rendering build (slower, works everywhere; Python 3.12 only for now):
+its software rendering build (slower, works everywhere; Python 3.12 only for now). In the
+tool's folder (Linux: `.venv/bin/python`):
 
-```sh
-python -m pip uninstall -y vtk
-python -m pip install --extra-index-url https://wheels.vtk.org vtk-osmesa
+```bat
+.venv\Scripts\python -m pip uninstall -y vtk
+.venv\Scripts\python -m pip install --extra-index-url https://wheels.vtk.org vtk-osmesa
 ```
 
 ### With uv

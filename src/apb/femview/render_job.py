@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from apb.femview.camera import Camera
 from apb.femview.groups import ImageOptions
+from apb.femview.install import no_fem_message
 from apb.femview.mesh import ResultCase
 
 EXIT_OK = 0
@@ -29,12 +30,6 @@ EXIT_INPUT = 2
 EXIT_NO_FEM = 4
 
 Show = Literal["model", "deformed", "mode"]
-
-#: Shown when the optional part is missing (spec 14 §3.8, §3.9).
-NO_FEM_MESSAGE = (
-    "The FE view needs the optional part [fem]. Install it with: "
-    'python -m pip install "analysis-pipeline-builder[fem]"'
-)
 
 
 class Job(BaseModel):
@@ -254,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         import pyvista  # noqa: F401
     except ImportError:
-        print(NO_FEM_MESSAGE, file=sys.stderr)
+        print(no_fem_message(), file=sys.stderr)
         return EXIT_NO_FEM
     from apb.femview.mesh import MeshError
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import sys
 from pathlib import Path
 
 import pytest
@@ -91,8 +92,9 @@ def test_without_fem_the_block_says_how_to_install(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(runner, "have_fem", lambda: False)
-    with pytest.raises(ValueError, match=r'pip install "analysis-pipeline-builder\[fem\]"'):
+    with pytest.raises(ValueError) as err:
         FemView().run(FemViewParams(file=str(MODAL_H5)), {}, ctx(tmp_path))
+    assert f'"{sys.executable}" -m pip install "pyvista' in str(err.value)
 
 
 # --- drawing (needs [fem]) -----------------------------------------------------------------

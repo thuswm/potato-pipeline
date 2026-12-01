@@ -18,9 +18,8 @@ from nicegui import ui
 from apb.blocks.fem.view import SHOW_LABELS, FemViewParams
 from apb.femview import cached_mesh, cached_results
 from apb.femview.camera import STANDARD_VIEWS
+from apb.femview.install import have_fem, no_fem_message
 from apb.femview.nastran_h5 import MASS_DIRECTIONS
-from apb.femview.render_job import NO_FEM_MESSAGE
-from apb.femview.runner import have_fem
 from apb.gui.forms import ParamForm, PickFile
 
 SHOW_ICONS: dict[str, str] = {"model": "view_in_ar", "deformed": "open_in_full", "mode": "waves"}
@@ -117,7 +116,7 @@ class FemViewPanel:
     def build(self) -> None:
         """Create the panel in the current NiceGUI context."""
         if not have_fem():
-            ui.label(NO_FEM_MESSAGE).classes(
+            ui.label(no_fem_message()).classes(
                 "text-xs text-amber-800 bg-amber-50 rounded p-2 apb-femview-nofem"
             )
         self.form.field("file")

@@ -33,9 +33,10 @@ from apb.femview.camera import (
     to_browser,
 )
 from apb.femview.groups import ViewOptions, groups, visible_bounds
+from apb.femview.install import have_fem
 from apb.femview.mesh import Mesh, auto_scale
 from apb.femview.render_job import select_case
-from apb.femview.runner import RenderError, have_fem, render_in_child
+from apb.femview.runner import RenderError, render_in_child
 from apb.femview.scene_export import model_glb
 from apb.gui.femview_panel import VIEW_LABELS
 
@@ -296,9 +297,9 @@ class FemViewEditor:
     async def _draw(self, camera: Camera | None) -> None:
         """Draw the block's image (with ``camera``, else the stored one) on the right."""
         if not have_fem():
-            from apb.femview.render_job import NO_FEM_MESSAGE
+            from apb.femview.install import no_fem_message
 
-            self.status.text = NO_FEM_MESSAGE
+            self.status.text = no_fem_message()
             return
         assert self.result_file is not None
         settings = self._settings()
