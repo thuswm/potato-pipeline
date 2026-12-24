@@ -3,6 +3,8 @@ name = "analysis-pipeline-builder"
 version = "0.6.0.dev0"
 description = "Potato Pipeline: graphical pipeline builder for structural analysis, from Nastran results to Word report."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "src/apb/gui/static/drawflow/LICENSE"]
 authors = [{ name = "thuswm" }]
 requires-python = ">=3.12"
 dependencies = [
@@ -68,7 +70,7 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # The optional part [fem] (spec 14): type-checked where installed, ignored where not.
-module = ["pyvista", "pyvista.*"]
+module = ["pyvista", "pyvista.*", "potato_mess", "potato_mess.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -76,6 +78,7 @@ testpaths = ["tests"]
 addopts = "-ra"
 markers = [
     "fem: renders with PyVista/VTK; skipped when the optional part [fem] is not installed",
+    "mess: draws result colours with potato-mess (not public yet); skipped when it is missing",
 ]
 
 [dependency-groups]

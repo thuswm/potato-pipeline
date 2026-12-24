@@ -1,0 +1,8 @@
+Potato Pipeline
+Copyright 2026 thuswm
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes third-party files under their own licences:
+- src/apb/gui/static/drawflow/: Drawflow 0.0.60 by Jero Soler, MIT License
+  (see the LICENSE file in that folder).

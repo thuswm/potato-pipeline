@@ -1,0 +1,86 @@
+# PLAN — round 10 (2026-12-24)
+
+Status: **approved 2026-12-24**, part C with potato-mess included (copyright name thuswm,
+centre stresses for now, `.bdf` reader left out). Completed plans are archived in `docs/plans/`.
+
+Release at the end of the round: **0.6.0** (spec 12).
+
+Scope: **stresses in the FE view**, the Apache 2.0 licence, and a clearer message when a
+connector is dropped on a group.
+
+**Division of work (user, 2026-12-24):** the pipeline can work on its own, with simple FE
+images and a simple report. The heavy FE work belongs in **potato-mess**, the heavy document
+work in **potato-dachs**.
+
+Each step starts with its spec change (first proposal, user reviews), then code and tests.
+
+## A. Licence
+
+- [x] 1. **Apache License 2.0:**
+      - `LICENSE` (the full, unchanged licence text) and `NOTICE` (project name, copyright
+        line, and the bundled Drawflow, MIT, whose own `LICENSE` stays next to it);
+      - `pyproject.toml`: `license = "Apache-2.0"` and `license-files`, so that the installed
+        package contains the licence texts, Drawflow's included (checked on a built wheel);
+      - README section *License*; changelog.
+      - No licence header in each source file: the licence recommends it but does not require
+        it.
+      - Checked 2026-12-24: the dependencies are installed separately, not bundled, and
+        their licences (MIT, BSD, Apache, PSF, MPL 2.0) can be used by an Apache 2.0 project.
+        All commits are by one author.
+      - Versions up to 0.5.0 were published without a licence; it applies from this commit on.
+
+## B. Connector dropped on a group
+
+- [x] 2. **Spec 15 §3.3.5 + code: say why nothing is offered.** Two cases: "All matching
+      inputs in 'FE figures' are already connected" and "No block in 'FE figures' takes a
+      Table". Browser test for both.
+
+## C. Stresses in the FE view, drawn by potato-mess
+
+potato-mess stays private until it is more mature (user, 2026-12-24). So it is an **optional
+addition** that brings the stress images; `apb.femview` stays, and everything it does today
+works without potato-mess, also for other users and in CI.
+
+- [ ] 3. **Reference data from real Nastran.** The deck is written: `examples/fem/static.bdf`
+      (the mesh of `modal.bdf`, SOL 101, 10 m/s2 in X and in Z, stresses at centre and
+      corners). **The user runs it** and returns the `.h5` and `.f06`. The computer name in the
+      `.h5` is blanked before it is committed.
+- [ ] 4. **potato-mess 0.12.0, in its own repository and plan** (draft written there): legend
+      settings, the corner stress table, a check of its stresses against the `.f06`. Legend and
+      clear errors done 2026-12-24; the other two wait for step 3.
+- [x] 5. **Spec 14 §3.13** (reviewed 2026-12-24).
+- [x] 6. **Block:** the new parameters, the call to `potato_mess.api`, the messages without it.
+- [x] 7. **Panel and *Set view...*:** the new fields, only when they apply. Browser tests.
+
+## D. Example, docs, release
+
+- [ ] 8. **Example and README:** a separate example pipeline with a stress image from the file
+      of step 3 (the test case itself must run without potato-mess); README section.
+- [ ] 9. **Release 0.6.0:** CI on `test/round-10`, Windows test by the user (checklist written
+      here before the test), changelog, version, tag, push to `main`, GitHub release, test
+      branch deleted (by the user).
+
+## Moved out (proposal for the next rounds)
+
+- **Round 11 (0.7.0) — solver licences and job queue:** a setting per computer *Nastran
+  licences: N*; independent solver blocks run in parallel up to N, the rest is *Queued*.
+  Spec 01/09 first. An Abaqus block is a separate step after this.
+- **`.bdf` in the FE view** (user, 2026-12-24: wait): potato-mess reads `.bdf`, so
+  this can use it.
+- **potato-mess draws all FE images**, `apb.femview` removed: when potato-mess is public.
+- **Results to potato-dachs:** a block that writes a source folder (`results/`, `figures/`,
+  `data/`, `dachs-source.yaml`) as in its `docs/integration.md`. The Word report block stays
+  simple.
+- **Dashboard view** (user's notes 2026-12-24): several dashboards with plots, tables,
+  numbers, text and figures from the pipeline. Kept for later.
+- **Versions of an analysis / trade-off studies** (user's notes 2026-12-24): named snapshots of
+  a run (pipeline, input file checksums, key results, description of the concept) and an
+  overview comparing them. Includes the earlier *Comparing runs*.
+- **Document editor for long writing sessions:** the user plans this as its own project.
+- **Word document as report start**: potato-dachs has Word import; probably not needed here.
+- **Data processing tool**, **user block
+  library** (could start from a saved group), **undo on the canvas**, **better margin of safety
+  calculations**.
+- **FE view, later:** corner stresses, stresses of other elements, composites, further element types (FV-02b), other coordinate systems,
+  several images per block (FV-14).
+- **Connector bundles**, **round 5 part B** (spec 02 §3.10) → backlog.
