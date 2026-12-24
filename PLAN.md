@@ -60,6 +60,36 @@ works without potato-mess, also for other users and in CI.
       here before the test), changelog, version, tag, push to `main`, GitHub release, test
       branch deleted (by the user).
 
+### Windows test of round 10 (user, on branch `test/round-10`)
+
+Unpack the branch into a new folder, e.g. `C:\work\potato-c`, and run `install.bat --fem`.
+
+**A. Without potato-mess**
+
+1. Open `examples\test_case.apb.json` and *Run*: everything turns green, the report has the same
+   FE images as in 0.5.0.
+2. Drop a connector from *Modal analysis* (HDF5 results) on the group *FE figures*: "All matching
+   inputs in 'FE figures' are already connected." From *Modal results* (Table): "No block in 'FE
+   figures' has an input for this output (type Table)." From *Project constants › SF* on *Fastener
+   check*: the menu with *Global margins graph*.
+3. Open the group *FE figures* and select *Main mode T1*: *Result colours* is grey, with the
+   line on potato-mess below it.
+
+**B. With potato-mess** (a copy of its 0.12.0 folder on the PC)
+
+4. Run the command shown under *Result colours* with the potato-mess folder filled in; restart the
+   tool.
+5. *Main mode T1*, *Result colours* → *Displacement*: the preview shows colours and a legend
+   without a unit.
+6. *File > New*, add an *FE view* with `static.h5`, *Deformed shape*, *Stress von Mises*: compare the
+   largest value with the `.f06`. Then *Legend to* below the largest value: the elements above
+   it turn magenta. *Advanced › Legend colours* 8: eight bands. *Average at the grids*: a smooth
+   picture.
+7. *Set view...*, turn the model, *Use this view*: the image on the right has the colours, in the
+   new view.
+
+Report back what differs.
+
 ## Moved out (proposal for the next rounds)
 
 - **Round 11 (0.7.0) — solver licences and job queue:** a setting per computer *Nastran
