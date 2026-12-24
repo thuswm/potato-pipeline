@@ -10,13 +10,14 @@ import h5py
 import pytest
 
 from apb.blocks.fem.view import FemView, FemViewParams, make_job
+from apb.blocks.nastran.h5reader import read_result
 from apb.engine import RunContext
 from apb.femview import contour as contour_module
 from apb.femview.camera import Camera
 from apb.femview.contour import TEST_NO_MESS, Contour, have_mess, mess_view, no_mess_message
 from apb.femview.render_job import InputError
 from apb.units import UnitSystem
-from tests.conftest import MODAL_H5
+from tests.conftest import MODAL_H5, STRESS_DIR
 
 PLATE_H5 = Path(__file__).resolve().parents[2] / "examples" / "data" / "synthetic_plate.h5"
 
@@ -149,3 +150,31 @@ def test_stress_images_follow_the_settings(plate: Path, tmp_path: Path) -> None:
 def test_result_that_is_not_in_the_file_says_so(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match=r"modal\.h5.*is STRESS requested"):
         draw(MODAL_H5, tmp_path, show="mode", contour="von_mises")
+
+
+# --- real Nastran stresses, not part of this project ---------------------------------------
+
+needs_stress_data = pytest.mark.skipif(STRESS_DIR is None, reason="APB_STRESS_DATA is not set")
+
+
+@needs_stress_data
+@pytest.mark.parametrize(("job", "count"), [("full", 3000), ("local", 1000)])
+def test_real_corner_stresses_are_read(job: str, count: int) -> None:
+    assert STRESS_DIR is not None
+    table = read_result(STRESS_DIR / f"stress_strain_{job}.h5", "ELEMENTAL/STRESS/QUAD_CN")
+    assert table["EID"].nunique() == count
+    assert set(table["SUBCASE"]) == {1}
+
+
+@needs_stress_data
+@pytest.mark.mess
+def test_real_stress_images(tmp_path: Path) -> None:
+    """All elements with stresses, and only some of them (the others are grey)."""
+    assert STRESS_DIR is not None
+    images = set()
+    for job in ("full", "local"):
+        path = STRESS_DIR / f"stress_strain_{job}.h5"
+        png, lines = draw(path, tmp_path, show="deformed", contour="von_mises")
+        assert any("colours Stress von Mises" in line for line in lines)
+        images.add(png)
+    assert len(images) == 2

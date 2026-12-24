@@ -410,8 +410,8 @@ The pipeline does not build a second stress renderer. potato-mess is not public 
 | No contour (model, deformed, mode shape) | `apb.femview`, as today: existing pipelines give the same images |
 | With a contour | potato-mess, through `potato_mess.api` only |
 
-Once potato-mess is public it can draw everything, and `apb.femview` is removed. That is a
-later decision; the parameters are chosen so that pipelines do not change then.
+`apb.femview` stays, also when potato-mess is public: the pipeline must be usable without any
+other project (user, 2026-12-24; spec 00).
 
 **New parameters** of `fem.view` (all optional, old files open unchanged):
 
@@ -459,8 +459,10 @@ the right, which is what the report gets, has them.
 **Testing.** Tests marked `mess` are skipped when potato-mess is missing, so also in CI while it
 is private: they run on the developer PC before each release, and the plan's release step
 says so. Always tested: the parameters, the translation to a potato-mess view, the messages without
-it, and that a pipeline without a contour never needs it. Values are checked against the `.f06`
-of `examples/fem/static.bdf`.
+it, and that a pipeline without a contour never needs it. Tests on real Nastran stresses read
+`stress_strain_full.h5` and `stress_strain_local.h5` from the folder named by the environment
+variable `APB_STRESS_DATA` and are skipped without it: that data is not part of this project.
+potato-mess checks the values themselves against the `.op2` in its own tests.
 
 ## 4. Out of scope (first version)
 

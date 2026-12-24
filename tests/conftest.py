@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -23,6 +24,10 @@ FEM_DIR = Path(__file__).resolve().parents[1] / "examples" / "fem"
 MODAL_H5 = FEM_DIR / "modal.h5"
 GLOBAL_H5 = FEM_DIR / "global_loads.h5"
 LOCAL_H5 = FEM_DIR / "local_loads.h5"
+
+#: Folder with ``stress_strain_full.h5`` and ``stress_strain_local.h5``, real Nastran runs with
+#: ``STRESS(CORNER)`` that are not part of this project (spec 14 §3.13); ``None``: not given.
+STRESS_DIR = Path(os.environ["APB_STRESS_DATA"]) if os.environ.get("APB_STRESS_DATA") else None
 
 #: True when the optional part ``[fem]`` (PyVista/VTK) is installed (spec 14 §3.10).
 HAVE_FEM = importlib.util.find_spec("pyvista") is not None

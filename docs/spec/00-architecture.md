@@ -12,6 +12,8 @@ regenerating all intermediate results and the Word report.
 
 **Name.** The tool is shown as **Potato Pipeline** (README, GUI, command-line help, reports). Its internal name stays `apb`: the Python package `apb`, the command `apb`, pipeline files `*.apb.json`, the config folder `apb` and the plugin entry-point group `apb.blocks`.
 
+**A project of its own.** The tool works without any other project, including the author's other tools. Another tool is connected only through an optional, documented interface (blocks from `apb.blocks`, files), so that users can use an alternative. No required dependency on such a tool, no fixed folder names, and no built-in function is removed because another tool has it.
+
 ### 1.1 Vocabulary
 
 | Term | Meaning |

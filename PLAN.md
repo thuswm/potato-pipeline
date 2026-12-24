@@ -41,7 +41,10 @@ potato-mess stays private until it is more mature (user, 2026-12-24). So it is a
 addition** that brings the stress images; `apb.femview` stays, and everything it does today
 works without potato-mess, also for other users and in CI.
 
-- [ ] 3. **Reference data from real Nastran** (changed 2026-12-24). The user's own runs
+**Separate projects (user, 2026-12-24):** every project can be used without the others, and users
+can add their own alternatives. No dependency may break this (spec 00).
+
+- [x] 3. **Reference data from real Nastran** (changed 2026-12-24). The user's own runs
       `stress_strain_full` (all 3000 CQUAD4) and `stress_strain_local` (elements 401-1400) are
       used: SOL 101, one subcase, 50 m/s2 in X and 10 m/s2 in Z, stresses and strains at centre
       and corners, as `.h5`, `.op2` and `.f06`.
@@ -51,20 +54,20 @@ works without potato-mess, also for other users and in CI.
         calculated from them agrees with Nastran's, the reactions balance the loads. Largest
         von Mises: 19.2 MPa at a centre, 19.9 MPa at a corner (element 805).
       - [x] Computer name and author names blanked in the fake data files.
-      - [ ] Remove `examples/fem/static.bdf`: it does not need to be run any more.
-      - [ ] Tests that need the data read it from that folder and are skipped when it is
-        missing (CI, other users).
-- [ ] 4. **potato-mess 0.12.0, in its own repository and plan** (draft written there): legend
+      - [x] `examples/fem/static.bdf` removed: it does not need to be run any more.
+      - [x] Tests that need the data read it from the folder in `APB_STRESS_DATA` and are
+        skipped when it is not set (CI, other users): no fixed folder in the code.
+- [x] 4. **potato-mess 0.12.0, in its own repository and plan** (draft written there): legend
       settings, the corner stress table (`QUAD_CN`), a check of its stresses against the `.op2`
       (the `.f06` has no printed stresses). All done 2026-12-24, also for elements without
-      stresses (`stress_strain_local`); its release is left.
+      stresses (`stress_strain_local`); released the same day.
 - [x] 5. **Spec 14 §3.13** (reviewed 2026-12-24).
 - [x] 6. **Block:** the new parameters, the call to `potato_mess.api`, the messages without it.
 - [x] 7. **Panel and *Set view...*:** the new fields, only when they apply. Browser tests.
 
 ## D. Example, docs, release
 
-- [ ] 8. **README:** a section on stress images, with the steps to make one from the user's own
+- [x] 8. **README:** a section on stress images, with the steps to make one from the user's own
       `.h5`. No example pipeline: the data of step 3 is not part of this project.
 - [ ] 9. **Release 0.6.0:** CI on `test/round-10`, Windows test by the user (checklist written
       here before the test), changelog, version, tag, push to `main`, GitHub release, test
@@ -108,13 +111,18 @@ Report back what differs.
   commit authors), not only in the current files. Rewrites the history, so it needs a force
   push and new tags; existing clones keep the old data. Until then: blank the names in new files.
 
+- **Round 11 (0.7.0) — other tools for the result colours** (user, 2026-12-24; spec first): an
+  entry-point group, e.g.
+  `apb.contour_renderers`, with a neutral description of the image. potato-mess becomes one
+  renderer among others; today *Result colours* knows only potato-mess. `apb.femview` stays.
+  Pipeline files do not change.
 - **Round 11 (0.7.0) — solver licences and job queue:** a setting per computer *Nastran
   licences: N*; independent solver blocks run in parallel up to N, the rest is *Queued*.
   Spec 01/09 first. An Abaqus block is a separate step after this.
 - **`.bdf` in the FE view** (user, 2026-12-24: wait): potato-mess reads `.bdf`, so
   this can use it.
-- **potato-mess draws all FE images**, `apb.femview` removed: when potato-mess is public.
-- **Results to potato-dachs:** a block that writes a source folder (`results/`, `figures/`,
+- **Results to potato-dachs** (optional; a documented folder that any tool can read): a block
+  that writes a source folder (`results/`, `figures/`,
   `data/`, `dachs-source.yaml`) as in its `docs/integration.md`. The Word report block stays
   simple.
 - **Dashboard view** (user's notes 2026-12-24): several dashboards with plots, tables,

@@ -106,9 +106,23 @@ full path of the tool's Python, e.g.:
 It works from any folder, without activating. Restart the tool afterwards. The other
 blocks work without it; the example `examples/test_case.apb.json` uses FE views.
 
-**Stresses and displacements as colours.** *Result colours* of the FE view block is drawn by
-potato-mess (0.12 or later), a separate tool that is not publicly available yet. Without it that
-choice is switched off; the rest of the FE view works.
+### Stresses and displacements as colours
+
+The FE view can show displacements or CQUAD4 stresses as colours on the model. These images are
+drawn by potato-mess (0.12 or later), a separate tool that is not publicly available yet. It is
+optional: without it *Result colours* is switched off, and everything else works. A block of
+your own with a figure output ([Adding your own blocks](#adding-your-own-blocks)) can supply
+such images from any other tool; the report takes them the same way.
+
+1. Request the results in the Nastran deck: `STRESS(PLOT) = ALL` (with or without `CORNER`),
+   `DISPLACEMENT(PLOT) = ALL`, and the `.h5` file with `HDF5OUT` in the bulk data.
+2. Set the unit system of the results in *Pipeline › Variables and settings…*. It gives the unit
+   in the legend (`SI`: Pa, `SI_mm`: MPa); the values are not converted.
+3. Add an *FE view*, choose the `.h5` file, show the *deformed* shape and set *Result colours*
+   to *Stress von Mises*. The colours are the values at the element centres; *Average at the
+   grids* gives a smooth picture. Elements without stresses in the file are grey.
+4. *Legend from* and *Legend to* fix the legend, e.g. to compare load cases. Values above it are
+   magenta, values below it light blue.
 
 **FE view without a graphics card.** On a virtual machine, a remote server or a PC without
 working OpenGL, drawing can fail with "no usable OpenGL on this computer". Replace VTK with
@@ -274,7 +288,9 @@ uv run playwright install chromium                # once, for the browser tests
 ```
 
 Tests that draw FE view images are marked `fem` and are skipped without PyVista;
-tests of the result colours are marked `mess` and are skipped without potato-mess.
+tests of the result colours are marked `mess` and are skipped without potato-mess. A few tests
+read real Nastran stresses that are not in this repository, from the folder in the environment
+variable `APB_STRESS_DATA`, and are skipped when it is not set.
 `uv run python tools/femview_perf.py OUT_DIR` times the FE view on a 100 000-element model.
 
 ## License
