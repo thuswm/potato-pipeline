@@ -39,6 +39,7 @@ from apb.femview.render_job import select_case
 from apb.femview.runner import RenderError, render_in_child
 from apb.femview.scene_export import model_glb
 from apb.gui.femview_panel import VIEW_LABELS
+from apb.units import UnitSystem
 
 #: Width of the 3D view in pixels; its height follows the image's aspect ratio, so the
 #: browser shows exactly what the image will show.
@@ -84,6 +85,7 @@ class FemViewEditor:
         on_change: Called with ``(name, value)`` to store a parameter.
         result_file: The result file the block reads.
         on_close: Called after the dialog closed (e.g. to rebuild the panel).
+        units: Unit system of the pipeline, for the legend of result colours.
     """
 
     def __init__(
@@ -93,11 +95,13 @@ class FemViewEditor:
         on_change: Callable[[str, Any], None],
         result_file: Path | None,
         on_close: Callable[[], None],
+        units: UnitSystem | None = None,
     ) -> None:
         self.params = params
         self.on_change = on_change
         self.result_file = result_file
         self.on_close = on_close
+        self.units = units
         self.scene: Any = None
         self.webgl = True
 
@@ -305,7 +309,11 @@ class FemViewEditor:
         settings = self._settings()
         if camera is not None:
             settings = settings.model_copy(update={"camera": camera})
-        job = make_job(settings, self.result_file)
+        try:
+            job = make_job(settings, self.result_file, self.units)
+        except ValueError as exc:  # e.g. a legend that runs backwards
+            self.status.text = str(exc)
+            return
         self.status.text = "Drawing…"
 
         def draw() -> bytes:

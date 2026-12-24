@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from apb.engine import Block, BlockRegistry, NoParams, Port, PortType, RunContext
 from apb.engine.block import FilePath
+from apb.femview.contour import have_mess
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "examples" / "data"
 PLATE_H5 = DATA_DIR / "synthetic_plate.h5"
@@ -28,13 +29,19 @@ HAVE_FEM = importlib.util.find_spec("pyvista") is not None
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Skip the tests marked ``fem`` when PyVista is not installed (spec 14 §3.10)."""
-    if HAVE_FEM:
-        return
-    skip = pytest.mark.skip(reason="optional part [fem] (PyVista/VTK) not installed")
+    """Skip the tests marked ``fem`` or ``mess`` when that part is not installed.
+
+    ``fem``: PyVista (spec 14 §3.10); ``mess``: potato-mess, new enough (spec 14 §3.13).
+    """
+    missing = {}
+    if not HAVE_FEM:
+        missing["fem"] = "optional part [fem] (PyVista/VTK) not installed"
+    if not have_mess():
+        missing["mess"] = "potato-mess (0.12 or later) not installed"
     for item in items:
-        if "fem" in item.keywords:
-            item.add_marker(skip)
+        for mark, reason in missing.items():
+            if mark in item.keywords:
+                item.add_marker(pytest.mark.skip(reason=reason))
 
 
 class SourceParams(BaseModel):

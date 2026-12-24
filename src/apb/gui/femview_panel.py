@@ -18,6 +18,7 @@ from nicegui import ui
 from apb.blocks.fem.view import SHOW_LABELS, FemViewParams
 from apb.femview import cached_mesh, cached_results
 from apb.femview.camera import STANDARD_VIEWS
+from apb.femview.contour import QUANTITY_LABELS, have_mess, is_stress, no_mess_message
 from apb.femview.install import have_fem, no_fem_message
 from apb.femview.nastran_h5 import MASS_DIRECTIONS
 from apb.gui.forms import ParamForm, PickFile
@@ -43,19 +44,26 @@ VIEW_HELP: dict[str, str] = {
 }
 
 
-def fields_for(show: str) -> tuple[list[str], list[str]]:
-    """The main and the *Advanced* fields for a *Show* value.
+def fields_for(show: str, contour: str = "none") -> tuple[list[str], list[str]]:
+    """The main and the *Advanced* fields for a *Show* value and the result colours.
 
     Args:
         show: ``model``, ``deformed`` or ``mode``.
+        contour: The *Result colours* value; with colours their fields replace *Colour by*.
 
     Returns:
         ``(main, advanced)`` parameter names drawn by :class:`ParamForm` (``show``,
-        ``subcase``, ``mode`` and ``camera`` have their own widgets).
+        ``subcase``, ``mode``, ``camera`` and ``contour`` have their own widgets).
     """
     main = ["scale"] if show != "model" else []
-    main += ["color_by", "hide_pids", "constraints", "projection", "title"]
-    advanced = ["undeformed_outline"] if show != "model" else []
+    advanced = []
+    if contour == "none":
+        main += ["color_by"]
+    else:
+        main += (["side"] if is_stress(contour) else []) + ["legend_min", "legend_max"]
+        advanced += (["averaged"] if is_stress(contour) else []) + ["legend_bands"]
+    main += ["hide_pids", "constraints", "projection", "title"]
+    advanced += ["undeformed_outline"] if show != "model" else []
     advanced += ["edges", "hide_kinds", "width_px", "height_px", "width_cm"]
     return main, advanced
 
@@ -113,6 +121,12 @@ class FemViewPanel:
         value = str(self.params.get("show") or "model")
         return value if value in SHOW_LABELS else "model"
 
+    @property
+    def contour(self) -> str:
+        """The chosen *Result colours* value."""
+        value = str(self.params.get("contour") or "none")
+        return value if value in QUANTITY_LABELS else "none"
+
     def build(self) -> None:
         """Create the panel in the current NiceGUI context."""
         if not have_fem():
@@ -121,15 +135,16 @@ class FemViewPanel:
             )
         self.form.field("file")
         self._show_buttons()
-        if self.show == "deformed":
+        if self.show == "deformed" or (self.show == "model" and self.contour != "none"):
             self._subcase_select()
         elif self.show == "mode":
             self._mode_select()
-        main, advanced = fields_for(self.show)
-        for name in main[: main.index("color_by")]:
-            self.form.field(name)
+        main, advanced = fields_for(self.show, self.contour)
+        if "scale" in main:
+            self.form.field(main.pop(0))
         self._view_buttons()
-        for name in main[main.index("color_by") :]:
+        self._contour_select()
+        for name in main:
             self.form.field(name)
         self.form.advanced(advanced)
 
@@ -211,6 +226,35 @@ class FemViewPanel:
         )
         select.tooltip("A mode of the file, or the mode with the largest effective mass")
         select.on_value_change(lambda e: self.on_change("mode", str(e.value or "")))
+
+    # ---- result colours -------------------------------------------------------------------
+
+    def _contour_select(self) -> None:
+        """*Result colours*: disabled with the reason while potato-mess is missing."""
+        available = have_mess()
+        select = (
+            ui.select(
+                {"none": "None", **QUANTITY_LABELS}, value=self.contour, label="Result colours"
+            )
+            .props("dense outlined options-dense")
+            .classes("w-full mt-1 apb-femview-contour")
+        )
+        select.on_value_change(lambda e: self._set_contour(str(e.value)))
+        if not available:
+            if self.contour == "none":  # a stored choice can still be taken away
+                select.disable()
+            ui.label(no_mess_message()).classes(
+                "text-[10px] text-slate-500 break-words apb-femview-nomess"
+            )
+        elif is_stress(self.contour) and self.contour != "von_mises":
+            ui.label("In each element's own coordinate system").classes(
+                "text-[10px] text-slate-500"
+            )
+
+    def _set_contour(self, contour: str) -> None:
+        if contour != self.contour:
+            self.on_change("contour", contour)
+            self.rebuild()
 
     # ---- view -----------------------------------------------------------------------------
 

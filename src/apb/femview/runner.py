@@ -12,6 +12,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from apb.femview.contour import have_mess, no_mess_message
 from apb.femview.install import have_fem, no_fem_message
 from apb.femview.render_job import EXIT_INPUT, EXIT_NO_FEM, EXIT_OK, Job, JobResult
 
@@ -72,6 +73,8 @@ def render_in_child(job: Job, folder: Path, time_limit: float = TIME_LIMIT_S) ->
     """
     if not have_fem():
         raise RenderError(no_fem_message())
+    if job.contour is not None and not have_mess():
+        raise RenderError(no_mess_message())
     folder.mkdir(parents=True, exist_ok=True)
     png = _inside(folder, job.png)
     result_file = _inside(folder, job.result)
@@ -105,7 +108,7 @@ def render_in_child(job: Job, folder: Path, time_limit: float = TIME_LIMIT_S) ->
     if code == EXIT_INPUT:
         raise RenderError(last or "The FE view job was not valid.", log)
     if code == EXIT_NO_FEM:
-        raise RenderError(no_fem_message(), log)
+        raise RenderError(last or no_fem_message(), log)
     if code == 1 and "Traceback" in log:  # an unexpected Python error, not a crash
         raise RenderError(f"The FE view failed: {last}", log)
     raise RenderError(CRASH_MESSAGE.format(code=_code_text(code)), log)

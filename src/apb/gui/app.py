@@ -45,7 +45,7 @@ from apb.gui.femview_panel import FemViewPanel
 from apb.gui.filedialog import FileDialog, confirm
 from apb.gui.forms import ParamForm, short_path
 from apb.gui.graph_panel import GraphPanel
-from apb.gui.groups import SEP, View, real_connections
+from apb.gui.groups import SEP, View, no_input_reason, real_connections
 from apb.gui.nastran_panel import PEEK_ROWS, Hdf5ResultsPanel
 from apb.gui.preview import open_with_system, show_result, show_value, stored_time
 from apb.gui.python_panel import PythonPanel
@@ -515,6 +515,7 @@ class EditorPage:
                         on_change=lambda name, value: self._set_live_param(block.id, name, value),
                         result_file=self._result_file(block.id),
                         on_close=self._show_panel,
+                        units=self.state.pipeline.settings.default_unit_system,
                     ).open(),
                 ).build()
             elif cls is Constants:  # constants table (spec 03 §3.5.3)
@@ -1533,9 +1534,7 @@ class EditorPage:
                     label = f"{self._block_name(block.id)}{SEP}{port.display_name}"
                     candidates.append((key, label))
         if not candidates:
-            ui.notify(
-                "No free input inside the group can take this output.", type="info", position="top"
-            )
+            ui.notify(no_input_reason(self.state, group, src.port), type="info", position="top")
             return
         with ui.dialog() as dialog, ui.card().classes("w-[26rem] max-w-full apb-group-ports"):
             ui.label(f"Connect to a port inside '{group.name}'").classes("text-base font-medium")

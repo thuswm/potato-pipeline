@@ -106,6 +106,10 @@ full path of the tool's Python, e.g.:
 It works from any folder, without activating. Restart the tool afterwards. The other
 blocks work without it; the example `examples/test_case.apb.json` uses FE views.
 
+**Stresses and displacements as colours.** *Result colours* of the FE view block is drawn by
+potato-mess (0.12 or later), a separate tool that is not publicly available yet. Without it that
+choice is switched off; the rest of the FE view works.
+
 **FE view without a graphics card.** On a virtual machine, a remote server or a PC without
 working OpenGL, drawing can fail with "no usable OpenGL on this computer". Replace VTK with
 its software rendering build (slower, works everywhere; Python 3.12 only for now). In the
@@ -269,5 +273,12 @@ uv run apb h5view examples/fem/modal.h5           # look through an HDF5 result 
 uv run playwright install chromium                # once, for the browser tests
 ```
 
-Tests that draw FE view images are marked `fem` and are skipped without PyVista.
+Tests that draw FE view images are marked `fem` and are skipped without PyVista;
+tests of the result colours are marked `mess` and are skipped without potato-mess.
 `uv run python tools/femview_perf.py OUT_DIR` times the FE view on a 100 000-element model.
+
+## License
+
+Copyright 2026 thuswm. Licensed under the [Apache License 2.0](LICENSE). The bundled
+[Drawflow](https://github.com/jerosoler/Drawflow) is under the MIT License; see
+[NOTICE](NOTICE).

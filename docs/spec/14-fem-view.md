@@ -397,6 +397,71 @@ entry has the mark. CI, Windows job: `install.bat --yes` called from another fol
 (checks that it installs next to itself), then `.venv\Scripts\apb --version`; a copy of
 `install.bat` alone in an empty folder stops without creating anything.
 
+### 3.13 Stresses and displacements as colours, with potato-mess (round 10, proposal)
+
+Status: **reviewed 2026-12-24**, built in round 10. Covers FV-12 and FV-13 for CQUAD4.
+
+**Who draws what.** potato-mess (the user's FE pre/post-processor) already draws these images.
+The pipeline does not build a second stress renderer. potato-mess is not public yet, so it is an
+**optional addition**, and the FE view works as today without it:
+
+| Image | Drawn by |
+|-------|----------|
+| No contour (model, deformed, mode shape) | `apb.femview`, as today: existing pipelines give the same images |
+| With a contour | potato-mess, through `potato_mess.api` only |
+
+Once potato-mess is public it can draw everything, and `apb.femview` is removed. That is a
+later decision; the parameters are chosen so that pipelines do not change then.
+
+**New parameters** of `fem.view` (all optional, old files open unchanged):
+
+| Parameter | Values | Default |
+|-----------|--------|---------|
+| `contour` (*Result colours*) | none; displacement: magnitude, X, Y, Z; stress: von Mises, X, Y, XY | none |
+| `side` (stress components and von Mises) | `z1`, `z2`; for von Mises also `max` (larger of the two) | `max` (for a component, which has a sign, it means Z1) |
+| `averaged` (*Average at the grids*, Advanced) | off: one value per element, at its centre, as Nastran prints it; on: averaged at the grids | off |
+| `legend_min`, `legend_max` | number; empty = from the results | empty |
+| `legend_bands` (Advanced) | number of colours; empty = smooth | empty |
+
+- `averaged` is the switch for later: a further choice (corner values) can be added without
+  changing old pipelines.
+- Stress components are in the element's own system; the panel says so. Principal stresses are not in
+  potato-mess yet and come later.
+- With `show = model` a contour is drawn on the undeformed shape. With a mode shape only
+  displacement is offered, unless the file has stresses for the modes.
+- *Colour by* is not used while a contour is chosen; the panel hides it.
+- The unit in the legend comes from the pipeline's unit system (the values are not converted).
+  Displacements of a mode shape have no unit: their size is arbitrary.
+- Values outside a fixed legend get their own colour (magenta above, light blue below);
+  elements without a value are grey.
+
+**Results that are not in the file.** The block stops with a message that names what is missing,
+e.g. "modal.h5 has no shell stresses for mode 1. Request STRESS in the Nastran deck."
+
+**Without potato-mess:** *Result colours* is shown but disabled, with the line "Needs potato-mess,
+which is not installed (not publicly available yet)". A pipeline that uses a contour gives a
+block error with the same text; it never draws the image without the colours instead.
+`have_mess()` checks that it is installed and new enough for the legend settings.
+
+**Installing** (while potato-mess is private): from its folder, with the full path of the tool's
+Python as in §3.12: `"...\python.exe" -m pip install "<potato-mess folder>[render]"`. It is
+not added to `pyproject.toml`, since `[fem]` must stay installable by everyone.
+
+**Drawing** runs in a child process with a time limit, as today (§3.8);
+`apb.femview.render_job` calls `potato_mess.api.render_result(safe=False)` there. Importing
+potato-mess loads VTK, so it is never imported in the tool's own process, and errors become block
+errors as for the other images.
+The camera values are the same in both tools (checked 2026-12-24).
+
+***Set view...*:** the 3D view on the left shows the shape without result colours; the image on
+the right, which is what the report gets, has them.
+
+**Testing.** Tests marked `mess` are skipped when potato-mess is missing, so also in CI while it
+is private: they run on the developer PC before each release, and the plan's release step
+says so. Always tested: the parameters, the translation to a potato-mess view, the messages without
+it, and that a pipeline without a contour never needs it. Values are checked against the `.f06`
+of `examples/fem/static.bdf`.
+
 ## 4. Out of scope (first version)
 
 Contours (FV-12, FV-13), several images per block, animation, picking, cutting planes,

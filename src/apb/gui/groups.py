@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
 from apb.engine.model import Connection, Group, PortRef
+from apb.engine.types import types_compatible
 
 if TYPE_CHECKING:
     from apb.gui.editor import EditorState
@@ -347,6 +348,29 @@ def build_view(state: EditorState, group_id: str | None) -> View:
         "view": group_id,
     }
     return View(spec, endpoints, state)
+
+
+def no_input_reason(state: EditorState, group: Group, source: PortRef) -> str:
+    """Say why no input inside a group can take an output (spec 15 §3.3.5).
+
+    Args:
+        state: The editor.
+        group: The group the connector was dropped on.
+        source: The output port the connector comes from.
+
+    Returns:
+        The message: the matching inputs are all connected, or none has a matching type.
+    """
+    outputs = state.ports(state.pipeline.block(source.block))[1]
+    port_type = next(p.type for p in outputs if p.name == source.port)
+    matching = any(
+        types_compatible(port_type, port.type)
+        for block_id in group.blocks
+        for port in state.ports(state.pipeline.block(block_id))[0]
+    )
+    if matching:
+        return f"All matching inputs in '{group.name}' are already connected."
+    return f"No block in '{group.name}' has an input for this output (type {port_type})."
 
 
 def real_connections(state: EditorState, view: View, drawn: dict[str, Any]) -> list[Connection]:

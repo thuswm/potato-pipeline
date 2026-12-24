@@ -155,7 +155,9 @@ A block belongs to at most one group. Groups never contain groups (CS-26).
   (the same outside source then feeds them too). For a source that does not enter the group
   yet: drag a line from that outside output port and drop it **on the group block**; a
   menu lists the input ports inside that can take it (same type, free), as *Fasteners ›
-  loads*. Choosing one makes the connector; the group gets the port.
+  loads*. Choosing one makes the connector; the group gets the port. If there is none, a
+  message says why (round 10): "All matching inputs in 'FE figures' are already connected."
+  or "No block in 'FE figures' has an input for this output (type Table)."
 - **Out of a group:** from outside, drag from a group output port as from any output port
   (the source is the inner port). For an inner output that is not used outside yet: inside
   the group, the panel of a block has *Use outside the group…* per output port, which makes

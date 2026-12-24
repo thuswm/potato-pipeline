@@ -87,6 +87,17 @@ def test_connector_dropped_on_a_group_asks_for_the_port_inside(page):  # noqa: F
     assert counts(page)[1] == lines + 1  # a new line into the group's new input port
 
 
+def test_connector_dropped_on_a_full_group_says_why(page):  # noqa: F811
+    _group(page, ("Fastener margins",), "Margins group")
+    _, lines = counts(page)
+    source = node(page, "Safety factor").locator(".outputs .output").first
+    drag(page, source, node(page, "Margins group").locator(".apb-head"))
+    message = "All matching inputs in 'Margins group' are already connected."
+    expect(page.get_by_text(message)).to_be_visible()
+    expect(page.locator(".apb-group-ports")).to_have_count(0)
+    assert counts(page)[1] == lines
+
+
 def test_a_group_cannot_contain_a_group(page):  # noqa: F811
     _group(page, ("Tension allowable", "Shear allowable"), "Pair group")
     node(page, "Pair group").locator(".apb-head").click()

@@ -7,7 +7,7 @@ import pytest
 from apb.engine import default_registry
 from apb.engine.model import PortRef
 from apb.gui.editor import ConnectionKey, EditError, EditorState
-from apb.gui.groups import SEP, port_label, real_connections
+from apb.gui.groups import SEP, no_input_reason, port_label, real_connections
 
 
 @pytest.fixture
@@ -163,3 +163,14 @@ def test_worst_state_of_a_group():
     assert worst_state(["done", "skipped"]) == "done"
     assert worst_state(["skipped", "skipped"]) == "skipped"
     assert worst_state([]) == "idle"
+
+
+def test_no_input_reason_tells_connected_from_wrong_type(state):
+    """§3.3.5: why a connector dropped on the group finds no input."""
+    group = state.make_group(["sort1", "sort2", "sort3"], "Sorting")
+    table = no_input_reason(state, group, PortRef(block="csv", port="table"))
+    assert table == "All matching inputs in 'Sorting' are already connected."
+    const = state.add_block("table.constant", 0, 400)
+    port = state.ports(const)[1][0]
+    reason = no_input_reason(state, group, PortRef(block=const.id, port=port.name))
+    assert reason == f"No block in 'Sorting' has an input for this output (type {port.type})."

@@ -5,7 +5,7 @@ and results itself, draws the image and writes ``result.json``. Exit codes:
 
 * 0 - image written,
 * 2 - input error (message on the last line of stderr),
-* 4 - PyVista/VTK (the optional part ``[fem]``) not installed,
+* 4 - PyVista/VTK (the optional part ``[fem]``) not installed, or potato-mess for a contour,
 * anything else - a crash (no usable OpenGL) or an unexpected error.
 
 PyVista is imported only inside :func:`main`, so this module can be imported (for the job
@@ -21,6 +21,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from apb.femview.camera import Camera
+from apb.femview.contour import Contour, draw_contour, have_mess, no_mess_message
 from apb.femview.groups import ImageOptions
 from apb.femview.install import no_fem_message
 from apb.femview.mesh import ResultCase
@@ -49,6 +50,7 @@ class Job(BaseModel):
         title: Title; ``{mode}``, ``{frequency}``, ``{subcase}``, ``{scale}`` are filled in
             here, because the automatic scale is only known after reading the results.
         image: Image options (its ``title`` is replaced by ``title`` above).
+        contour: Result colours, drawn by potato-mess (spec 14 §3.13); ``None``: none.
         test_crash: Tests only: crash the process like VTK without OpenGL does.
     """
 
@@ -63,6 +65,7 @@ class Job(BaseModel):
     camera: Camera | str = "iso"
     title: str = ""
     image: ImageOptions = ImageOptions()
+    contour: Contour | None = None
     test_crash: bool = Field(default=False, alias="_test_crash")
 
     model_config = {"populate_by_name": True}
@@ -77,7 +80,7 @@ class JobResult(BaseModel):
         subcase: The subcase drawn, if any.
         mode: The mode drawn, if any.
         frequency: Its frequency in Hz.
-        camera: The camera used (after *Fit* for a standard view).
+        camera: The camera used (after *Fit* for a standard view); ``None`` with a contour.
         skipped: Element kinds not drawn, with their count.
         warnings: Things for the block log.
     """
@@ -87,7 +90,7 @@ class JobResult(BaseModel):
     subcase: int | None = None
     mode: int | None = None
     frequency: float | None = None
-    camera: Camera
+    camera: Camera | None = None
     skipped: dict[str, int] = {}
     warnings: list[str] = []
 
@@ -251,10 +254,13 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print(no_fem_message(), file=sys.stderr)
         return EXIT_NO_FEM
+    if job.contour is not None and not have_mess():
+        print(no_mess_message(), file=sys.stderr)
+        return EXIT_NO_FEM
     from apb.femview.mesh import MeshError
 
     try:
-        run(job)
+        run(job) if job.contour is None else draw_contour(job)
     except (InputError, MeshError, OSError) as exc:
         print(str(exc), file=sys.stderr)
         return EXIT_INPUT

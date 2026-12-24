@@ -7,6 +7,18 @@ a minor release may break pipeline files; such changes are listed under **Breaki
 
 ## [Unreleased]
 
+### Added
+- Licence: Apache License 2.0 (`LICENSE`, `NOTICE`), also in the installed package.
+- FE view: *Result colours* shows displacements or CQUAD4 stresses (von Mises, X, Y, XY; side
+  Z1, Z2 or the larger) as colours, one value per element or averaged at the grids, with a
+  fixed or automatic legend and optional colour bands. Drawn by potato-mess 0.12 or later, which
+  is not public yet; without it the choice is off and everything else works as before.
+
+### Changed
+- The computer name is blanked in the Nastran example files.
+- Dropping a connector on a group that cannot take it says why: every matching input is
+  already connected, or no block in the group has an input of that type.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
