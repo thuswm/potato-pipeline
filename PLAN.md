@@ -41,21 +41,31 @@ potato-mess stays private until it is more mature (user, 2026-12-24). So it is a
 addition** that brings the stress images; `apb.femview` stays, and everything it does today
 works without potato-mess, also for other users and in CI.
 
-- [ ] 3. **Reference data from real Nastran.** The deck is written: `examples/fem/static.bdf`
-      (the mesh of `modal.bdf`, SOL 101, 10 m/s2 in X and in Z, stresses at centre and
-      corners). **The user runs it** and returns the `.h5` and `.f06`. The computer name in the
-      `.h5` is blanked before it is committed.
+- [ ] 3. **Reference data from real Nastran** (changed 2026-12-24). The user's own runs
+      `stress_strain_full` (all 3000 CQUAD4) and `stress_strain_local` (elements 401-1400) are
+      used: SOL 101, one subcase, 50 m/s2 in X and 10 m/s2 in Z, stresses and strains at centre
+      and corners, as `.h5`, `.op2` and `.f06`.
+      - [x] The data stays **outside this project**, in the separate fake data repository
+        (`../0003_fake_data/fem/nastran`).
+      - [x] Data checked: the centre stresses in `.h5` and `.op2` are identical, von Mises
+        calculated from them agrees with Nastran's, the reactions balance the loads. Largest
+        von Mises: 19.2 MPa at a centre, 19.9 MPa at a corner (element 805).
+      - [x] Computer name and author names blanked in the fake data files.
+      - [ ] Remove `examples/fem/static.bdf`: it does not need to be run any more.
+      - [ ] Tests that need the data read it from that folder and are skipped when it is
+        missing (CI, other users).
 - [ ] 4. **potato-mess 0.12.0, in its own repository and plan** (draft written there): legend
-      settings, the corner stress table, a check of its stresses against the `.f06`. Legend and
-      clear errors done 2026-12-24; the other two wait for step 3.
+      settings, the corner stress table (`QUAD_CN`), a check of its stresses against the `.op2`
+      (the `.f06` has no printed stresses). All done 2026-12-24, also for elements without
+      stresses (`stress_strain_local`); its release is left.
 - [x] 5. **Spec 14 §3.13** (reviewed 2026-12-24).
 - [x] 6. **Block:** the new parameters, the call to `potato_mess.api`, the messages without it.
 - [x] 7. **Panel and *Set view...*:** the new fields, only when they apply. Browser tests.
 
 ## D. Example, docs, release
 
-- [ ] 8. **Example and README:** a separate example pipeline with a stress image from the file
-      of step 3 (the test case itself must run without potato-mess); README section.
+- [ ] 8. **README:** a section on stress images, with the steps to make one from the user's own
+      `.h5`. No example pipeline: the data of step 3 is not part of this project.
 - [ ] 9. **Release 0.6.0:** CI on `test/round-10`, Windows test by the user (checklist written
       here before the test), changelog, version, tag, push to `main`, GitHub release, test
       branch deleted (by the user).
@@ -81,8 +91,9 @@ Unpack the branch into a new folder, e.g. `C:\work\potato-c`, and run `install.b
    tool.
 5. *Main mode T1*, *Result colours* → *Displacement*: the preview shows colours and a legend
    without a unit.
-6. *File > New*, add an *FE view* with `static.h5`, *Deformed shape*, *Stress von Mises*: compare the
-   largest value with the `.f06`. Then *Legend to* below the largest value: the elements above
+6. *File > New*, set the pipeline's unit system to `SI` (new pipelines start with `SI_mm`, and
+   the legend would say MPa for values in Pa), add an *FE view* with `stress_strain_full.h5` (fake data repository), *Deformed
+   shape*, *Stress von Mises*: the largest value agrees with step 3 of the plan. Then *Legend to* below the largest value: the elements above
    it turn magenta. *Advanced › Legend colours* 8: eight bands. *Average at the grids*: a smooth
    picture.
 7. *Set view...*, turn the model, *Use this view*: the image on the right has the colours, in the
@@ -91,6 +102,11 @@ Unpack the branch into a new folder, e.g. `C:\work\potato-c`, and run `install.b
 Report back what differs.
 
 ## Moved out (proposal for the next rounds)
+
+- **Purge identities from all repositories** (user, 2026-12-24: later, not now): computer
+  names, personal names and e-mail addresses in the git history (old commits, branches, tags,
+  commit authors), not only in the current files. Rewrites the history, so it needs a force
+  push and new tags; existing clones keep the old data. Until then: blank the names in new files.
 
 - **Round 11 (0.7.0) — solver licences and job queue:** a setting per computer *Nastran
   licences: N*; independent solver blocks run in parallel up to N, the rest is *Queued*.
