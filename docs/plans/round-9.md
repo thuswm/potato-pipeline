@@ -1,6 +1,6 @@
 # PLAN — round 9 (2026-12-01)
 
-Status: **approved 2026-12-01** (split into rounds accepted; bundles left out; one level of
+Status: **approved 2026-12-01**, **done 2026-12-24** (released 0.5.0) (split into rounds accepted; bundles left out; one level of
 groups). Completed plans are archived in `docs/plans/`.
 
 Release at the end of the round: **0.5.0** (spec 12).
@@ -80,7 +80,8 @@ Each step starts with its spec change (first proposal, user reviews), then code 
 - [x] 9. **Example and README:** the test case gets one or two groups (e.g. *Fastener
       check*, *FE figures*) and right-angled connectors; README sections for the library,
       multi-select and groups.
-- [ ] 10. **Release 0.5.0:** CI on `test/round-9`, Windows test by the user (checklist
+- [x] 10. **Release 0.5.0:** (CI run 46747240608 green; Windows test done 2026-12-24, see
+      *Result* below) CI on `test/round-9`, Windows test by the user (checklist
       written here before the test: `install.bat` with and without `--fem`, the missing
       `[fem]` notice, library, multi-select, connectors, groups), changelog, version, tag,
       push to `main`, GitHub release, test branch deleted (by the user).
@@ -134,6 +135,12 @@ two new folders, e.g. `C:\work\potato-a` and `C:\work\potato-b`.
     Restart the tool: *Run* now also draws the FE views.
 
 Report back what differs. Then delete both folders.
+
+**Result (user, 2026-12-24):** all as intended except step 10: dropping a connector on a group
+said "No free input inside the group can take this output." Checked: this is the behaviour of
+spec 15 §3.3.5 (only free inputs of a fitting type are offered). In the test case every input
+in both groups is already connected, except *Global margins graph › reference* (a number).
+The message does not say this; a clearer text is proposed for the next round.
 
 ## Moved out (proposal for the next rounds)
 

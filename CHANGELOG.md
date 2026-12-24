@@ -7,6 +7,8 @@ a minor release may break pipeline files; such changes are listed under **Breaki
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 - Windows: `install.bat` installs the tool into `.venv` next to itself (`--fem` adds the FE
   view), after showing where and with which Python and asking; `apb-gui.bat` starts it.
@@ -214,7 +216,8 @@ First public release.
 ### Breaking
 - None (first release).
 
-[Unreleased]: https://github.com/thuswm/potato-pipeline/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/thuswm/potato-pipeline/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/thuswm/potato-pipeline/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/thuswm/potato-pipeline/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/thuswm/potato-pipeline/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thuswm/potato-pipeline/compare/v0.1.2...v0.2.0
